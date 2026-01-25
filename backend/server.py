@@ -50,7 +50,7 @@ async def startup_db():
     # Create indexes
     await db.users.create_index("email", unique=True, sparse=True)
     await db.users.create_index("user_id", unique=True)
-    await db.users.create_index("wallet_address", unique=True, sparse=True)
+    await db.users.create_index("wallet_address", unique=True, sparse=True, partialFilterExpression={"wallet_address": {"$ne": None}})
     await db.listings.create_index("listing_id", unique=True)
     await db.energy_points.create_index("user_id")
 
