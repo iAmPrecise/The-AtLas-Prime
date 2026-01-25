@@ -1,0 +1,1518 @@
+import React, { useState, useEffect, createContext, useContext, useRef } from 'react';
+import { Routes, Route, useLocation, useNavigate, Link } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import { 
+  House, Car, Wallet, Lightning, Trophy, Plus, User, SignOut, 
+  MagnifyingGlass, List, ArrowRight, Eye, Sparkle, Hexagon,
+  Buildings, CarProfile, Image as ImageIcon, X, Check, Copy
+} from '@phosphor-icons/react';
+import { Toaster, toast } from 'sonner';
+import './App.css';
+
+const API_URL = process.env.REACT_APP_BACKEND_URL || '';
+
+// ============ CONTEXT ============
+const AuthContext = createContext(null);
+
+export const useAuth = () => useContext(AuthContext);
+
+// ============ API HELPERS ============
+const api = {
+  async fetch(endpoint, options = {}) {
+    const res = await fetch(`${API_URL}${endpoint}`, {
+      ...options,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ detail: 'Request failed' }));
+      throw new Error(error.detail || 'Request failed');
+    }
+    return res.json();
+  },
+  get: (endpoint) => api.fetch(endpoint),
+  post: (endpoint, data) => api.fetch(endpoint, { method: 'POST', body: JSON.stringify(data) }),
+  delete: (endpoint) => api.fetch(endpoint, { method: 'DELETE' }),
+};
+
+// ============ AUTH CALLBACK ============
+function AuthCallback() {
+  const navigate = useNavigate();
+  const hasProcessed = useRef(false);
+
+  useEffect(() => {
+    if (hasProcessed.current) return;
+    hasProcessed.current = true;
+
+    const hash = window.location.hash;
+    const sessionIdMatch = hash.match(/session_id=([^&]+)/);
+    
+    if (sessionIdMatch) {
+      const sessionId = sessionIdMatch[1];
+      
+      fetch(`${API_URL}/api/auth/session`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'X-Session-ID': sessionId, 'Content-Type': 'application/json' },
+      })
+        .then(res => res.json())
+        .then(user => {
+          window.history.replaceState(null, '', '/dashboard');
+          navigate('/dashboard', { state: { user }, replace: true });
+        })
+        .catch(err => {
+          console.error('Auth error:', err);
+          navigate('/login', { replace: true });
+        });
+    } else {
+      navigate('/login', { replace: true });
+    }
+  }, [navigate]);
+
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="text-center">
+        <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+        <p className="text-neutral-400">Authenticating...</p>
+      </div>
+    </div>
+  );
+}
+
+// ============ PROTECTED ROUTE ============
+function ProtectedRoute({ children }) {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    if (!loading && !user && !location.state?.user) {
+      navigate('/login', { replace: true });
+    }
+  }, [user, loading, navigate, location.state]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return user ? children : null;
+}
+
+// ============ COMPONENTS ============
+function Navbar() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  return (
+    <nav className="fixed top-0 left-0 right-0 z-40 glass-heavy">
+      <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+        <Link to="/" className="flex items-center gap-3" data-testid="nav-logo">
+          <Hexagon size={40} weight="duotone" className="text-primary" />
+          <span className="font-unbounded font-bold text-xl tracking-tight">
+            AtLas <span className="gradient-text">Prime</span>
+          </span>
+        </Link>
+
+        <div className="hidden md:flex items-center gap-8">
+          <Link to="/marketplace" className="text-neutral-300 hover:text-primary transition-colors" data-testid="nav-marketplace">
+            Marketplace
+          </Link>
+          <Link to="/leaderboard" className="text-neutral-300 hover:text-primary transition-colors" data-testid="nav-leaderboard">
+            Leaderboard
+          </Link>
+          {user && (
+            <Link to="/create" className="text-neutral-300 hover:text-primary transition-colors" data-testid="nav-create">
+              Create Listing
+            </Link>
+          )}
+        </div>
+
+        <div className="flex items-center gap-4">
+          {user ? (
+            <>
+              <div className="hidden sm:flex items-center gap-2 px-4 py-2 glass rounded-full" data-testid="energy-display">
+                <Lightning size={20} weight="fill" className="text-secondary" />
+                <span className="font-mono text-secondary font-bold">{user.energy_points || 0}</span>
+              </div>
+              <button
+                onClick={() => navigate('/dashboard')}
+                className="flex items-center gap-2 px-4 py-2 glass rounded-full hover:bg-white/10 transition-colors"
+                data-testid="nav-dashboard"
+              >
+                {user.picture ? (
+                  <img src={user.picture} alt="" className="w-6 h-6 rounded-full" />
+                ) : (
+                  <User size={20} />
+                )}
+                <span className="hidden sm:inline">{user.name?.split(' ')[0]}</span>
+              </button>
+              <button
+                onClick={logout}
+                className="p-2 glass rounded-full hover:bg-white/10 transition-colors"
+                data-testid="nav-logout"
+              >
+                <SignOut size={20} />
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={() => navigate('/login')}
+              className="btn-primary px-6 py-2 rounded"
+              data-testid="nav-login"
+            >
+              <span>Connect</span>
+            </button>
+          )}
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+function EnergyHUD() {
+  const { user } = useAuth();
+  
+  if (!user) return null;
+
+  return (
+    <div className="hud-overlay bottom-6 right-6" data-testid="energy-hud">
+      <motion.div
+        initial={{ scale: 0, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        className="glass-heavy p-4 rounded-xl"
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-secondary to-yellow-600 flex items-center justify-center">
+            <Lightning size={24} weight="fill" className="text-black" />
+          </div>
+          <div>
+            <p className="text-xs text-neutral-400 uppercase tracking-wider">Energy</p>
+            <p className="font-mono text-2xl font-bold text-secondary" data-testid="hud-energy-value">
+              {user.energy_points || 0}
+            </p>
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+// ============ PAGES ============
+
+// Landing Page
+function LandingPage() {
+  const navigate = useNavigate();
+  const [stats, setStats] = useState({ total_listings: 0, total_users: 0, total_nfts_minted: 0, total_energy_generated: 0 });
+
+  useEffect(() => {
+    api.get('/api/stats').then(setStats).catch(console.error);
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Hero Section */}
+      <section className="relative min-h-screen flex items-center pt-20">
+        <div className="absolute inset-0 overflow-hidden">
+          <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-[128px]" />
+          <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accent-purple/20 rounded-full blur-[128px]" />
+        </div>
+        
+        <div className="relative max-w-7xl mx-auto px-6 py-20">
+          <div className="grid lg:grid-cols-2 gap-16 items-center">
+            <motion.div
+              initial={{ opacity: 0, y: 40 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8 }}
+            >
+              <h1 className="font-unbounded text-5xl lg:text-7xl font-bold leading-tight mb-6">
+                Own The <span className="gradient-text">Future</span> of Real Assets
+              </h1>
+              <p className="text-xl text-neutral-400 mb-8 max-w-lg">
+                The first NFT marketplace combining real estate, vehicles, and interactive 
+                metaverse walkthroughs. Every tap generates energy. Every click builds value.
+              </p>
+              <div className="flex flex-wrap gap-4">
+                <button
+                  onClick={() => navigate('/marketplace')}
+                  className="btn-primary px-8 py-4 text-lg rounded"
+                  data-testid="hero-explore-btn"
+                >
+                  <span>Explore Marketplace</span>
+                </button>
+                <button
+                  onClick={() => navigate('/login')}
+                  className="btn-secondary px-8 py-4 text-lg rounded"
+                  data-testid="hero-connect-btn"
+                >
+                  Connect Wallet
+                </button>
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.8, delay: 0.2 }}
+              className="relative"
+            >
+              <div className="relative aspect-square max-w-lg mx-auto">
+                <div className="absolute inset-0 bg-gradient-to-br from-primary/30 to-accent-purple/30 rounded-3xl blur-2xl" />
+                <div className="relative glass rounded-3xl p-6 overflow-hidden">
+                  <img
+                    src="https://images.unsplash.com/photo-1767950470198-c9cd97f8ed87?w=600&q=80"
+                    alt="Luxury Property"
+                    className="w-full h-full object-cover rounded-2xl"
+                  />
+                  <div className="absolute bottom-6 left-6 right-6 glass-heavy rounded-xl p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-neutral-400">Featured NFT</p>
+                        <p className="font-unbounded font-bold">Modern Villa #2847</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm text-neutral-400">Price</p>
+                        <p className="font-mono text-secondary font-bold">12.5 ETH</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+
+          {/* Stats */}
+          <motion.div
+            initial={{ opacity: 0, y: 40 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.4 }}
+            className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-20"
+          >
+            {[
+              { label: 'Total Listings', value: stats.total_listings, icon: List },
+              { label: 'Active Users', value: stats.total_users, icon: User },
+              { label: 'NFTs Minted', value: stats.total_nfts_minted, icon: Hexagon },
+              { label: 'Energy Generated', value: stats.total_energy_generated, icon: Lightning },
+            ].map((stat, i) => (
+              <div key={i} className="glass p-6 rounded-xl" data-testid={`stat-${stat.label.toLowerCase().replace(' ', '-')}`}>
+                <stat.icon size={32} weight="duotone" className="text-primary mb-4" />
+                <p className="font-mono text-3xl font-bold mb-1">{stat.value.toLocaleString()}</p>
+                <p className="text-sm text-neutral-400">{stat.label}</p>
+              </div>
+            ))}
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Features Section */}
+      <section className="py-24 px-6">
+        <div className="max-w-7xl mx-auto">
+          <h2 className="font-unbounded text-4xl font-bold text-center mb-16">
+            Three Markets, <span className="gradient-text">One Platform</span>
+          </h2>
+          
+          <div className="grid md:grid-cols-3 gap-8">
+            {[
+              {
+                icon: Buildings,
+                title: 'Real Estate NFTs',
+                description: 'List properties with interactive 3D walkthroughs. Virtual tours powered by AI.',
+                image: 'https://images.unsplash.com/photo-1757924432508-d4e92411caeb?w=400&q=80',
+              },
+              {
+                icon: CarProfile,
+                title: 'Vehicle NFTs',
+                description: 'Showcase vehicles with 360° interior views. Every angle, every detail.',
+                image: 'https://images.unsplash.com/photo-1767838533907-294330d1228b?w=400&q=80',
+              },
+              {
+                icon: Lightning,
+                title: 'Energy Points',
+                description: 'Every tap and click generates energy. Climb the leaderboard, earn rewards.',
+                image: 'https://images.unsplash.com/photo-1764258560296-04404549a022?w=400&q=80',
+              },
+            ].map((feature, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 40 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.1 }}
+                className="nft-card rounded-2xl overflow-hidden"
+              >
+                <div className="h-48 overflow-hidden">
+                  <img src={feature.image} alt={feature.title} className="w-full h-full object-cover" />
+                </div>
+                <div className="p-6">
+                  <feature.icon size={40} weight="duotone" className="text-primary mb-4" />
+                  <h3 className="font-unbounded text-xl font-bold mb-2">{feature.title}</h3>
+                  <p className="text-neutral-400">{feature.description}</p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// Login Page
+function LoginPage() {
+  const { user, login } = useAuth();
+  const navigate = useNavigate();
+  const [mode, setMode] = useState('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [showWalletModal, setShowWalletModal] = useState(false);
+
+  useEffect(() => {
+    if (user) navigate('/dashboard', { replace: true });
+  }, [user, navigate]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      if (mode === 'register') {
+        await api.post('/api/auth/register', { email, password, name });
+        toast.success('Account created! Welcome to AtLas Prime');
+      } else {
+        await api.post('/api/auth/login', { email, password });
+        toast.success('Welcome back!');
+      }
+      const userData = await api.get('/api/auth/me');
+      login(userData);
+      navigate('/dashboard');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = () => {
+    // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
+    const redirectUrl = window.location.origin + '/dashboard';
+    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+  };
+
+  const handleWalletConnect = async (walletType) => {
+    setShowWalletModal(false);
+    // Simulate wallet connection
+    const mockAddress = `0x${Array(40).fill(0).map(() => Math.floor(Math.random() * 16).toString(16)).join('')}`;
+    
+    try {
+      const result = await api.post('/api/auth/wallet', {
+        wallet_address: mockAddress,
+        signature: 'mock_signature',
+        message: 'Sign in to AtLas Prime'
+      });
+      toast.success(`Connected with ${walletType}!`);
+      const userData = await api.get('/api/auth/me');
+      login(userData);
+      navigate('/dashboard');
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center p-6 pt-24">
+      <div className="absolute inset-0 overflow-hidden">
+        <div className="absolute top-1/3 left-1/3 w-96 h-96 bg-primary/10 rounded-full blur-[128px]" />
+        <div className="absolute bottom-1/3 right-1/3 w-96 h-96 bg-accent-purple/10 rounded-full blur-[128px]" />
+      </div>
+
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="relative w-full max-w-md"
+      >
+        <div className="glass rounded-2xl p-8">
+          <div className="text-center mb-8">
+            <Hexagon size={48} weight="duotone" className="text-primary mx-auto mb-4" />
+            <h1 className="font-unbounded text-2xl font-bold">
+              {mode === 'login' ? 'Welcome Back' : 'Join AtLas Prime'}
+            </h1>
+            <p className="text-neutral-400 mt-2">
+              {mode === 'login' ? 'Sign in to continue' : 'Create your account'}
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {mode === 'register' && (
+              <div>
+                <label className="block text-sm text-neutral-400 mb-2">Name</label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="input-cyber w-full h-12 px-4 rounded"
+                  placeholder="Your name"
+                  required
+                  data-testid="register-name-input"
+                />
+              </div>
+            )}
+            <div>
+              <label className="block text-sm text-neutral-400 mb-2">Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="input-cyber w-full h-12 px-4 rounded"
+                placeholder="you@example.com"
+                required
+                data-testid="login-email-input"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-neutral-400 mb-2">Password</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="input-cyber w-full h-12 px-4 rounded"
+                placeholder="••••••••"
+                required
+                data-testid="login-password-input"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-primary w-full h-12 rounded disabled:opacity-50"
+              data-testid="login-submit-btn"
+            >
+              <span>{loading ? 'Loading...' : mode === 'login' ? 'Sign In' : 'Create Account'}</span>
+            </button>
+          </form>
+
+          <div className="relative my-6">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-white/10" />
+            </div>
+            <div className="relative flex justify-center text-sm">
+              <span className="px-4 bg-background-paper text-neutral-400">or continue with</span>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <button
+              onClick={handleGoogleLogin}
+              className="btn-secondary w-full h-12 rounded flex items-center justify-center gap-3"
+              data-testid="google-login-btn"
+            >
+              <svg className="w-5 h-5" viewBox="0 0 24 24">
+                <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                <path fill="currentColor" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                <path fill="currentColor" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+              </svg>
+              Continue with Google
+            </button>
+
+            <button
+              onClick={() => setShowWalletModal(true)}
+              className="btn-secondary w-full h-12 rounded flex items-center justify-center gap-3"
+              data-testid="wallet-connect-btn"
+            >
+              <Wallet size={20} />
+              Connect Wallet
+            </button>
+          </div>
+
+          <p className="text-center text-sm text-neutral-400 mt-6">
+            {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
+            <button
+              onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
+              className="text-primary hover:underline"
+              data-testid="toggle-auth-mode"
+            >
+              {mode === 'login' ? 'Sign up' : 'Sign in'}
+            </button>
+          </p>
+        </div>
+      </motion.div>
+
+      {/* Wallet Modal */}
+      <AnimatePresence>
+        {showWalletModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+            onClick={() => setShowWalletModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="glass-heavy rounded-2xl p-6 w-full max-w-sm"
+              onClick={(e) => e.stopPropagation()}
+              data-testid="wallet-modal"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="font-unbounded text-lg font-bold">Connect Wallet</h3>
+                <button onClick={() => setShowWalletModal(false)} className="p-2 hover:bg-white/10 rounded-lg">
+                  <X size={20} />
+                </button>
+              </div>
+              
+              <div className="space-y-3">
+                {[
+                  { name: 'MetaMask', color: '#F6851B', icon: '🦊' },
+                  { name: 'Coinbase Wallet', color: '#0052FF', icon: '💙' },
+                  { name: 'WalletConnect', color: '#3B99FC', icon: '🔗' },
+                ].map((wallet) => (
+                  <button
+                    key={wallet.name}
+                    onClick={() => handleWalletConnect(wallet.name)}
+                    className="w-full flex items-center gap-4 p-4 glass rounded-xl hover:bg-white/10 transition-colors"
+                    data-testid={`wallet-${wallet.name.toLowerCase().replace(' ', '-')}`}
+                  >
+                    <span className="text-2xl">{wallet.icon}</span>
+                    <span className="font-medium">{wallet.name}</span>
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// Dashboard Page
+function DashboardPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [listings, setListings] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    Promise.all([
+      api.get('/api/my-listings'),
+      api.get('/api/energy/my-stats')
+    ])
+      .then(([listingsData, statsData]) => {
+        setListings(listingsData);
+        setStats(statsData);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center pt-20">
+        <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background pt-24 pb-32 px-6" data-testid="dashboard-page">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-6 mb-12">
+          <div>
+            <h1 className="font-unbounded text-3xl font-bold">
+              Welcome, <span className="gradient-text">{user?.name?.split(' ')[0]}</span>
+            </h1>
+            <p className="text-neutral-400 mt-2">Manage your listings and track your energy</p>
+          </div>
+          <button
+            onClick={() => navigate('/create')}
+            className="btn-primary px-6 py-3 rounded flex items-center gap-2"
+            data-testid="create-listing-btn"
+          >
+            <Plus size={20} weight="bold" />
+            <span>Create Listing</span>
+          </button>
+        </div>
+
+        {/* Stats Grid */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+          <div className="glass p-6 rounded-xl" data-testid="dashboard-energy-stat">
+            <Lightning size={32} weight="duotone" className="text-secondary mb-4" />
+            <p className="font-mono text-3xl font-bold text-secondary">{user?.energy_points || 0}</p>
+            <p className="text-sm text-neutral-400">Energy Points</p>
+          </div>
+          <div className="glass p-6 rounded-xl" data-testid="dashboard-rank-stat">
+            <Trophy size={32} weight="duotone" className="text-primary mb-4" />
+            <p className="font-mono text-3xl font-bold">#{stats?.rank || '-'}</p>
+            <p className="text-sm text-neutral-400">Global Rank</p>
+          </div>
+          <div className="glass p-6 rounded-xl" data-testid="dashboard-listings-stat">
+            <List size={32} weight="duotone" className="text-accent-purple mb-4" />
+            <p className="font-mono text-3xl font-bold">{listings.length}</p>
+            <p className="text-sm text-neutral-400">My Listings</p>
+          </div>
+          <div className="glass p-6 rounded-xl" data-testid="dashboard-nfts-stat">
+            <Hexagon size={32} weight="duotone" className="text-accent-pink mb-4" />
+            <p className="font-mono text-3xl font-bold">{listings.filter(l => l.nft_minted).length}</p>
+            <p className="text-sm text-neutral-400">NFTs Minted</p>
+          </div>
+        </div>
+
+        {/* My Listings */}
+        <div>
+          <h2 className="font-unbounded text-xl font-bold mb-6">My Listings</h2>
+          {listings.length === 0 ? (
+            <div className="glass p-12 rounded-xl text-center">
+              <ImageIcon size={48} weight="duotone" className="text-neutral-500 mx-auto mb-4" />
+              <p className="text-neutral-400 mb-4">You haven't created any listings yet</p>
+              <button
+                onClick={() => navigate('/create')}
+                className="btn-primary px-6 py-3 rounded"
+                data-testid="empty-create-btn"
+              >
+                <span>Create Your First Listing</span>
+              </button>
+            </div>
+          ) : (
+            <div className="bento-grid">
+              {listings.map((listing) => (
+                <ListingCard key={listing.listing_id} listing={listing} showActions />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Marketplace Page
+function MarketplacePage() {
+  const { user, addEnergy } = useAuth();
+  const [listings, setListings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [category, setCategory] = useState('all');
+
+  useEffect(() => {
+    const params = category !== 'all' ? `?category=${category}` : '';
+    api.get(`/api/listings${params}`)
+      .then(setListings)
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, [category]);
+
+  return (
+    <div className="min-h-screen bg-background pt-24 pb-32 px-6" data-testid="marketplace-page">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-6 mb-8">
+          <div>
+            <h1 className="font-unbounded text-3xl font-bold">
+              <span className="gradient-text">Marketplace</span>
+            </h1>
+            <p className="text-neutral-400 mt-2">Discover unique real estate and vehicle NFTs</p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {['all', 'real_estate', 'vehicle'].map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setCategory(cat)}
+                className={`px-4 py-2 rounded-full transition-colors ${
+                  category === cat ? 'bg-primary text-black font-bold' : 'glass hover:bg-white/10'
+                }`}
+                data-testid={`filter-${cat}`}
+              >
+                {cat === 'all' ? 'All' : cat === 'real_estate' ? 'Real Estate' : 'Vehicles'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Listings Grid */}
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : listings.length === 0 ? (
+          <div className="glass p-12 rounded-xl text-center">
+            <MagnifyingGlass size={48} weight="duotone" className="text-neutral-500 mx-auto mb-4" />
+            <p className="text-neutral-400">No listings found in this category</p>
+          </div>
+        ) : (
+          <div className="bento-grid">
+            {listings.map((listing) => (
+              <ListingCard key={listing.listing_id} listing={listing} onInteract={addEnergy} />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Listing Card Component
+function ListingCard({ listing, showActions, onInteract }) {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const handleClick = async () => {
+    if (user && onInteract) {
+      try {
+        await api.post('/api/energy/add', { action: 'click', listing_id: listing.listing_id });
+        onInteract(1);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    navigate(`/listing/${listing.listing_id}`);
+  };
+
+  const handleMintNFT = async (e) => {
+    e.stopPropagation();
+    try {
+      await api.post(`/api/listings/${listing.listing_id}/mint-nft`);
+      toast.success('NFT minted successfully! +100 Energy');
+      window.location.reload();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -4 }}
+      onClick={handleClick}
+      className="nft-card rounded-2xl cursor-pointer"
+      data-testid={`listing-card-${listing.listing_id}`}
+    >
+      <div className="relative h-48 overflow-hidden">
+        <img
+          src={listing.images?.[0] || 'https://images.unsplash.com/photo-1767950470198-c9cd97f8ed87?w=400&q=80'}
+          alt={listing.title}
+          className="w-full h-full object-cover"
+        />
+        {listing.nft_minted && (
+          <div className="absolute top-3 right-3 px-3 py-1 bg-secondary/90 text-black text-xs font-bold rounded-full flex items-center gap-1">
+            <Hexagon size={14} weight="fill" />
+            NFT
+          </div>
+        )}
+        <div className="absolute top-3 left-3 px-3 py-1 glass-heavy text-xs rounded-full">
+          {listing.category === 'real_estate' ? (
+            <span className="flex items-center gap-1"><House size={14} /> Real Estate</span>
+          ) : (
+            <span className="flex items-center gap-1"><Car size={14} /> Vehicle</span>
+          )}
+        </div>
+      </div>
+      
+      <div className="p-5">
+        <h3 className="font-unbounded font-bold text-lg mb-2 truncate">{listing.title}</h3>
+        <p className="text-neutral-400 text-sm line-clamp-2 mb-4">{listing.description}</p>
+        
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-xs text-neutral-500">Price</p>
+            <p className="font-mono text-lg font-bold text-secondary">
+              {listing.price} {listing.currency}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-neutral-400 text-sm">
+            <Eye size={16} />
+            {listing.views || 0}
+          </div>
+        </div>
+
+        {showActions && !listing.nft_minted && (
+          <button
+            onClick={handleMintNFT}
+            className="mt-4 w-full btn-secondary py-2 rounded flex items-center justify-center gap-2"
+            data-testid="mint-nft-btn"
+          >
+            <Sparkle size={16} />
+            Mint as NFT
+          </button>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+// Listing Detail Page
+function ListingDetailPage() {
+  const { user, addEnergy } = useAuth();
+  const { listing_id } = useParams();
+  const [listing, setListing] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [activeImage, setActiveImage] = useState(0);
+
+  useEffect(() => {
+    api.get(`/api/listings/${listing_id}`)
+      .then(data => {
+        setListing(data);
+        // Log view for energy
+        if (user) {
+          api.post('/api/energy/add', { action: 'view', listing_id }).catch(console.error);
+        }
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, [listing_id, user]);
+
+  const handleImageClick = async () => {
+    if (user) {
+      try {
+        const result = await api.post('/api/energy/add', { action: 'walkthrough', listing_id });
+        addEnergy(5);
+        toast.success(`+${result.points_added} Energy for walkthrough interaction!`);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center pt-20">
+        <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!listing) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center pt-20">
+        <p className="text-neutral-400">Listing not found</p>
+      </div>
+    );
+  }
+
+  const images = listing.images?.length > 0 
+    ? listing.images 
+    : ['https://images.unsplash.com/photo-1767950470198-c9cd97f8ed87?w=800&q=80'];
+
+  return (
+    <div className="min-h-screen bg-background pt-24 pb-32 px-6" data-testid="listing-detail-page">
+      <div className="max-w-7xl mx-auto">
+        <div className="grid lg:grid-cols-2 gap-12">
+          {/* Images */}
+          <div>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="relative aspect-[4/3] rounded-2xl overflow-hidden glass cursor-pointer"
+              onClick={handleImageClick}
+              data-testid="main-image"
+            >
+              <img
+                src={images[activeImage]}
+                alt={listing.title}
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity bg-black/40">
+                <div className="text-center">
+                  <Eye size={48} className="mx-auto mb-2" />
+                  <p className="font-bold">Click for Walkthrough</p>
+                  <p className="text-sm text-neutral-300">+5 Energy</p>
+                </div>
+              </div>
+              {listing.nft_minted && (
+                <div className="absolute top-4 right-4 px-4 py-2 bg-secondary text-black font-bold rounded-full flex items-center gap-2">
+                  <Hexagon size={18} weight="fill" />
+                  NFT #{listing.nft_token_id}
+                </div>
+              )}
+            </motion.div>
+
+            {images.length > 1 && (
+              <div className="flex gap-3 mt-4 overflow-x-auto pb-2">
+                {images.map((img, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setActiveImage(i)}
+                    className={`flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-colors ${
+                      activeImage === i ? 'border-primary' : 'border-transparent'
+                    }`}
+                    data-testid={`thumbnail-${i}`}
+                  >
+                    <img src={img} alt="" className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Details */}
+          <div>
+            <div className="flex items-center gap-3 mb-4">
+              {listing.category === 'real_estate' ? (
+                <span className="px-3 py-1 glass text-sm rounded-full flex items-center gap-1">
+                  <House size={16} /> Real Estate
+                </span>
+              ) : (
+                <span className="px-3 py-1 glass text-sm rounded-full flex items-center gap-1">
+                  <Car size={16} /> Vehicle
+                </span>
+              )}
+              <span className="px-3 py-1 glass text-sm rounded-full flex items-center gap-1">
+                <Eye size={16} /> {listing.views || 0} views
+              </span>
+            </div>
+
+            <h1 className="font-unbounded text-3xl font-bold mb-4">{listing.title}</h1>
+            <p className="text-neutral-400 mb-6">{listing.description}</p>
+
+            <div className="glass p-6 rounded-xl mb-6">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <p className="text-sm text-neutral-400">Price</p>
+                  <p className="font-mono text-3xl font-bold text-secondary">
+                    {listing.price} {listing.currency}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-neutral-400">Listed by</p>
+                  <p className="font-medium">{listing.creator_name}</p>
+                </div>
+              </div>
+
+              {/* Property/Vehicle Details */}
+              <div className="grid grid-cols-2 gap-4 pt-4 border-t border-white/10">
+                {listing.location && (
+                  <div>
+                    <p className="text-xs text-neutral-500">Location</p>
+                    <p className="font-medium">{listing.location}</p>
+                  </div>
+                )}
+                {listing.bedrooms && (
+                  <div>
+                    <p className="text-xs text-neutral-500">Bedrooms</p>
+                    <p className="font-medium">{listing.bedrooms}</p>
+                  </div>
+                )}
+                {listing.bathrooms && (
+                  <div>
+                    <p className="text-xs text-neutral-500">Bathrooms</p>
+                    <p className="font-medium">{listing.bathrooms}</p>
+                  </div>
+                )}
+                {listing.sqft && (
+                  <div>
+                    <p className="text-xs text-neutral-500">Sq. Ft.</p>
+                    <p className="font-medium">{listing.sqft.toLocaleString()}</p>
+                  </div>
+                )}
+                {listing.make && (
+                  <div>
+                    <p className="text-xs text-neutral-500">Make</p>
+                    <p className="font-medium">{listing.make}</p>
+                  </div>
+                )}
+                {listing.model && (
+                  <div>
+                    <p className="text-xs text-neutral-500">Model</p>
+                    <p className="font-medium">{listing.model}</p>
+                  </div>
+                )}
+                {listing.year && (
+                  <div>
+                    <p className="text-xs text-neutral-500">Year</p>
+                    <p className="font-medium">{listing.year}</p>
+                  </div>
+                )}
+                {listing.mileage && (
+                  <div>
+                    <p className="text-xs text-neutral-500">Mileage</p>
+                    <p className="font-medium">{listing.mileage.toLocaleString()} mi</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <button
+              className="btn-primary w-full py-4 rounded text-lg"
+              data-testid="buy-btn"
+            >
+              <span>Contact Seller</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Create Listing Page
+function CreateListingPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    category: 'real_estate',
+    price: '',
+    currency: 'ETH',
+    location: '',
+    property_type: '',
+    vehicle_type: '',
+    bedrooms: '',
+    bathrooms: '',
+    sqft: '',
+    year: '',
+    mileage: '',
+    make: '',
+    model: '',
+    images: [],
+  });
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    
+    try {
+      const data = {
+        ...formData,
+        price: parseFloat(formData.price),
+        bedrooms: formData.bedrooms ? parseInt(formData.bedrooms) : null,
+        bathrooms: formData.bathrooms ? parseInt(formData.bathrooms) : null,
+        sqft: formData.sqft ? parseInt(formData.sqft) : null,
+        year: formData.year ? parseInt(formData.year) : null,
+        mileage: formData.mileage ? parseInt(formData.mileage) : null,
+      };
+      
+      await api.post('/api/listings', data);
+      toast.success('Listing created successfully! +50 Energy');
+      navigate('/dashboard');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleImageUpload = (e) => {
+    const files = Array.from(e.target.files);
+    files.forEach(file => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setFormData(prev => ({
+          ...prev,
+          images: [...prev.images, reader.result]
+        }));
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-background pt-24 pb-32 px-6" data-testid="create-listing-page">
+      <div className="max-w-3xl mx-auto">
+        <h1 className="font-unbounded text-3xl font-bold mb-2">
+          Create <span className="gradient-text">New Listing</span>
+        </h1>
+        <p className="text-neutral-400 mb-8">List your property or vehicle on the marketplace</p>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Category Selection */}
+          <div className="glass p-6 rounded-xl">
+            <label className="block text-sm text-neutral-400 mb-4">Category</label>
+            <div className="flex gap-4">
+              {[
+                { value: 'real_estate', label: 'Real Estate', icon: House },
+                { value: 'vehicle', label: 'Vehicle', icon: Car },
+              ].map((cat) => (
+                <button
+                  key={cat.value}
+                  type="button"
+                  onClick={() => setFormData(prev => ({ ...prev, category: cat.value }))}
+                  className={`flex-1 p-4 rounded-xl border-2 transition-colors ${
+                    formData.category === cat.value
+                      ? 'border-primary bg-primary/10'
+                      : 'border-white/10 hover:border-white/20'
+                  }`}
+                  data-testid={`category-${cat.value}`}
+                >
+                  <cat.icon size={32} weight="duotone" className={formData.category === cat.value ? 'text-primary' : 'text-neutral-400'} />
+                  <p className="mt-2 font-medium">{cat.label}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Basic Info */}
+          <div className="glass p-6 rounded-xl space-y-4">
+            <div>
+              <label className="block text-sm text-neutral-400 mb-2">Title *</label>
+              <input
+                type="text"
+                value={formData.title}
+                onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+                className="input-cyber w-full h-12 px-4 rounded"
+                placeholder="e.g., Modern Villa with Pool"
+                required
+                data-testid="title-input"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-neutral-400 mb-2">Description *</label>
+              <textarea
+                value={formData.description}
+                onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                className="input-cyber w-full h-32 p-4 rounded resize-none"
+                placeholder="Describe your listing..."
+                required
+                data-testid="description-input"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm text-neutral-400 mb-2">Price *</label>
+                <input
+                  type="number"
+                  step="0.001"
+                  value={formData.price}
+                  onChange={(e) => setFormData(prev => ({ ...prev, price: e.target.value }))}
+                  className="input-cyber w-full h-12 px-4 rounded"
+                  placeholder="0.00"
+                  required
+                  data-testid="price-input"
+                />
+              </div>
+              <div>
+                <label className="block text-sm text-neutral-400 mb-2">Currency</label>
+                <select
+                  value={formData.currency}
+                  onChange={(e) => setFormData(prev => ({ ...prev, currency: e.target.value }))}
+                  className="input-cyber w-full h-12 px-4 rounded"
+                  data-testid="currency-select"
+                >
+                  <option value="ETH">ETH</option>
+                  <option value="USDC">USDC</option>
+                  <option value="USDT">USDT</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Category-specific fields */}
+          {formData.category === 'real_estate' ? (
+            <div className="glass p-6 rounded-xl space-y-4">
+              <h3 className="font-unbounded font-bold mb-4">Property Details</h3>
+              <div>
+                <label className="block text-sm text-neutral-400 mb-2">Location</label>
+                <input
+                  type="text"
+                  value={formData.location}
+                  onChange={(e) => setFormData(prev => ({ ...prev, location: e.target.value }))}
+                  className="input-cyber w-full h-12 px-4 rounded"
+                  placeholder="City, State"
+                  data-testid="location-input"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-sm text-neutral-400 mb-2">Bedrooms</label>
+                  <input
+                    type="number"
+                    value={formData.bedrooms}
+                    onChange={(e) => setFormData(prev => ({ ...prev, bedrooms: e.target.value }))}
+                    className="input-cyber w-full h-12 px-4 rounded"
+                    placeholder="0"
+                    data-testid="bedrooms-input"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm text-neutral-400 mb-2">Bathrooms</label>
+                  <input
+                    type="number"
+                    value={formData.bathrooms}
+                    onChange={(e) => setFormData(prev => ({ ...prev, bathrooms: e.target.value }))}
+                    className="input-cyber w-full h-12 px-4 rounded"
+                    placeholder="0"
+                    data-testid="bathrooms-input"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm text-neutral-400 mb-2">Sq. Ft.</label>
+                  <input
+                    type="number"
+                    value={formData.sqft}
+                    onChange={(e) => setFormData(prev => ({ ...prev, sqft: e.target.value }))}
+                    className="input-cyber w-full h-12 px-4 rounded"
+                    placeholder="0"
+                    data-testid="sqft-input"
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="glass p-6 rounded-xl space-y-4">
+              <h3 className="font-unbounded font-bold mb-4">Vehicle Details</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm text-neutral-400 mb-2">Make</label>
+                  <input
+                    type="text"
+                    value={formData.make}
+                    onChange={(e) => setFormData(prev => ({ ...prev, make: e.target.value }))}
+                    className="input-cyber w-full h-12 px-4 rounded"
+                    placeholder="e.g., Tesla"
+                    data-testid="make-input"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm text-neutral-400 mb-2">Model</label>
+                  <input
+                    type="text"
+                    value={formData.model}
+                    onChange={(e) => setFormData(prev => ({ ...prev, model: e.target.value }))}
+                    className="input-cyber w-full h-12 px-4 rounded"
+                    placeholder="e.g., Model S"
+                    data-testid="model-input"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm text-neutral-400 mb-2">Year</label>
+                  <input
+                    type="number"
+                    value={formData.year}
+                    onChange={(e) => setFormData(prev => ({ ...prev, year: e.target.value }))}
+                    className="input-cyber w-full h-12 px-4 rounded"
+                    placeholder="2024"
+                    data-testid="year-input"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm text-neutral-400 mb-2">Mileage</label>
+                  <input
+                    type="number"
+                    value={formData.mileage}
+                    onChange={(e) => setFormData(prev => ({ ...prev, mileage: e.target.value }))}
+                    className="input-cyber w-full h-12 px-4 rounded"
+                    placeholder="0"
+                    data-testid="mileage-input"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Images */}
+          <div className="glass p-6 rounded-xl">
+            <label className="block text-sm text-neutral-400 mb-4">Images</label>
+            <div className="grid grid-cols-4 gap-4 mb-4">
+              {formData.images.map((img, i) => (
+                <div key={i} className="relative aspect-square rounded-lg overflow-hidden">
+                  <img src={img} alt="" className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setFormData(prev => ({
+                      ...prev,
+                      images: prev.images.filter((_, idx) => idx !== i)
+                    }))}
+                    className="absolute top-1 right-1 w-6 h-6 bg-red-500 rounded-full flex items-center justify-center"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
+              <label className="aspect-square border-2 border-dashed border-white/20 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-primary transition-colors">
+                <Plus size={24} className="text-neutral-400" />
+                <span className="text-xs text-neutral-400 mt-1">Add Image</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleImageUpload}
+                  className="hidden"
+                  data-testid="image-upload"
+                />
+              </label>
+            </div>
+            <p className="text-xs text-neutral-500">Upload images for interactive walkthrough</p>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="btn-primary w-full py-4 rounded text-lg disabled:opacity-50"
+            data-testid="submit-listing-btn"
+          >
+            <span>{loading ? 'Creating...' : 'Create Listing'}</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// Leaderboard Page
+function LeaderboardPage() {
+  const { user } = useAuth();
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.get('/api/energy/leaderboard?limit=50')
+      .then(setLeaderboard)
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-background pt-24 pb-32 px-6" data-testid="leaderboard-page">
+      <div className="max-w-3xl mx-auto">
+        <div className="text-center mb-12">
+          <Trophy size={64} weight="duotone" className="text-secondary mx-auto mb-4" />
+          <h1 className="font-unbounded text-3xl font-bold">
+            Energy <span className="gradient-text-gold">Leaderboard</span>
+          </h1>
+          <p className="text-neutral-400 mt-2">Top energy generators in the metaverse</p>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {leaderboard.map((entry, i) => (
+              <motion.div
+                key={entry.user_id}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: i * 0.05 }}
+                className={`glass p-4 rounded-xl flex items-center gap-4 ${
+                  entry.user_id === user?.user_id ? 'neon-border' : ''
+                }`}
+                data-testid={`leaderboard-entry-${i}`}
+              >
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${
+                  i === 0 ? 'bg-yellow-500 text-black' :
+                  i === 1 ? 'bg-neutral-400 text-black' :
+                  i === 2 ? 'bg-amber-700 text-white' :
+                  'bg-white/10'
+                }`}>
+                  {entry.rank}
+                </div>
+                <div className="flex-1">
+                  <p className="font-medium">{entry.name}</p>
+                  {entry.user_id === user?.user_id && (
+                    <p className="text-xs text-primary">You</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Lightning size={20} weight="fill" className="text-secondary" />
+                  <span className="font-mono font-bold text-secondary">
+                    {entry.energy_points.toLocaleString()}
+                  </span>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Need to import useParams
+import { useParams } from 'react-router-dom';
+
+// ============ MAIN APP ============
+function App() {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const location = useLocation();
+
+  // Check for session_id in hash for OAuth callback
+  if (location.hash?.includes('session_id=')) {
+    return <AuthCallback />;
+  }
+
+  useEffect(() => {
+    api.get('/api/auth/me')
+      .then(setUser)
+      .catch(() => setUser(null))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const login = (userData) => {
+    setUser(userData);
+  };
+
+  const logout = async () => {
+    try {
+      await api.post('/api/auth/logout');
+    } catch (err) {
+      console.error(err);
+    }
+    setUser(null);
+  };
+
+  const addEnergy = (points) => {
+    if (user) {
+      setUser(prev => ({ ...prev, energy_points: (prev.energy_points || 0) + points }));
+    }
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, loading, login, logout, addEnergy }}>
+      <div className="min-h-screen bg-background">
+        <Navbar />
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/marketplace" element={<MarketplacePage />} />
+          <Route path="/listing/:listing_id" element={<ListingDetailPage />} />
+          <Route path="/leaderboard" element={<LeaderboardPage />} />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/create"
+            element={
+              <ProtectedRoute>
+                <CreateListingPage />
+              </ProtectedRoute>
+            }
+          />
+        </Routes>
+        <EnergyHUD />
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            style: {
+              background: '#0A0A1B',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              color: '#F8FAFC',
+            },
+          }}
+        />
+      </div>
+    </AuthContext.Provider>
+  );
+}
+
+export default App;
