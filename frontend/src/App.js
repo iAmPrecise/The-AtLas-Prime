@@ -1506,4 +1506,16 @@ function AppContent() {
   );
 }
 
+// Main App wrapper that handles OAuth callback routing
+function App() {
+  const location = useLocation();
+
+  // Check for session_id in hash for OAuth callback - handle BEFORE rendering main app
+  if (location.hash?.includes('session_id=')) {
+    return <AuthCallback />;
+  }
+
+  return <AppContent />;
+}
+
 export default App;
