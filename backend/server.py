@@ -333,7 +333,6 @@ async def google_session(request: Request, response: Response):
             "email": email,
             "name": name,
             "picture": picture,
-            "wallet_address": None,
             "password": None,
             "energy_points": 100,
             "created_at": datetime.now(timezone.utc).isoformat()
