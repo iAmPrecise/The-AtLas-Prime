@@ -1,0 +1,9 @@
+{
+  "short_name": "AtLas Prime",
+  "name": "AtLas Prime NFT Marketplace",
+  "icons": [],
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#030014",
+  "background_color": "#030014"
+}
