@@ -50,7 +50,14 @@ async def startup_db():
     # Create indexes
     await db.users.create_index("email", unique=True, sparse=True)
     await db.users.create_index("user_id", unique=True)
-    await db.users.create_index("wallet_address", unique=True, partialFilterExpression={"wallet_address": {"$ne": None}})
+    
+    # Drop existing wallet_address index if it exists and create a proper sparse one
+    try:
+        await db.users.drop_index("wallet_address_1")
+    except:
+        pass  # Index might not exist
+    
+    await db.users.create_index("wallet_address", unique=True, sparse=True)
     await db.listings.create_index("listing_id", unique=True)
     await db.energy_points.create_index("user_id")
 
