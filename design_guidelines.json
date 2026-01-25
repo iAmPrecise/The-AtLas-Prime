@@ -1,0 +1,226 @@
+{
+  "design_system": {
+    "identity": {
+      "name": "AtLas Prime",
+      "persona": "E1 - The Anti-AI Designer",
+      "vibe": "Cyber-Luxury Metaverse",
+      "archetype": "Electric & Neon (Future, Speed, Disruption) mixed with Jewel & Luxury (Premium)",
+      "principles": [
+        "Fusion over Imitation: Mix Real Estate Utility with Cyberpunk Aesthetics",
+        "Emotion First: Every interaction feels 'expensive' and 'futuristic'",
+        "Content is King: Listings are treated like art pieces",
+        "Zoom In: High-fidelity details for assets",
+        "Negative Space: Luxurious breathing room"
+      ]
+    },
+    "typography": {
+      "headings": {
+        "family": "Unbounded, sans-serif",
+        "weights": ["400", "700", "900"],
+        "usage": "Hero titles, Section headers, NFT Names",
+        "letterSpacing": "tracking-tight"
+      },
+      "body": {
+        "family": "Manrope, sans-serif",
+        "weights": ["300", "400", "600"],
+        "usage": "Descriptions, UI elements, Data points",
+        "letterSpacing": "tracking-normal"
+      },
+      "mono": {
+        "family": "JetBrains Mono, monospace",
+        "weights": ["400"],
+        "usage": "Wallet addresses, Token values, Code snippets"
+      }
+    },
+    "colors": {
+      "mode": "dark",
+      "palette": {
+        "background": {
+          "default": "#030014",
+          "paper": "#0A0A1B",
+          "subtle": "#12122A"
+        },
+        "primary": {
+          "main": "#00F0FF",
+          "hover": "#00C2CC",
+          "foreground": "#000000"
+        },
+        "secondary": {
+          "main": "#FFD700",
+          "hover": "#CCAC00",
+          "foreground": "#000000"
+        },
+        "accent": {
+          "purple": "#7000FF",
+          "pink": "#FF0080",
+          "success": "#00FF94",
+          "warning": "#FFB800",
+          "error": "#FF3B30"
+        },
+        "neutral": {
+          "50": "#F8FAFC",
+          "100": "#F1F5F9",
+          "200": "#E2E8F0",
+          "300": "#CBD5E1",
+          "400": "#94A3B8",
+          "500": "#64748B",
+          "600": "#475569",
+          "700": "#334155",
+          "800": "#1E293B",
+          "900": "#0F172A"
+        }
+      },
+      "gradients": {
+        "primary": "linear-gradient(135deg, #00F0FF 0%, #7000FF 100%)",
+        "gold": "linear-gradient(135deg, #FFD700 0%, #FFAA00 100%)",
+        "glass": "linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%)"
+      }
+    },
+    "visual_enhancers": {
+      "glassmorphism": {
+        "default": "bg-white/5 backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.3)]",
+        "heavy": "bg-black/40 backdrop-blur-2xl border border-white/5",
+        "hover": "hover:bg-white/10 transition-all duration-300"
+      },
+      "borders": {
+        "tracing_beam": "relative overflow-hidden rounded-xl border border-white/10 after:absolute after:inset-0 after:border after:border-primary/50 after:animate-pulse",
+        "neon": "border border-primary/50 shadow-[0_0_10px_rgba(0,240,255,0.3)]"
+      },
+      "textures": {
+        "noise": "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E\")"
+      }
+    },
+    "layout": {
+      "grid_system": "Bento Grid (Mode A: Tetris for Marketing, Mode B: High Density for Dashboard)",
+      "spacing": {
+        "container_padding": "p-6 md:p-12 lg:p-24",
+        "section_gap": "gap-12 md:gap-24",
+        "internal_padding": "p-6 or p-8 for bordered containers"
+      },
+      "alignment": "Asymmetrical balance. Avoid centering everything. Use negative space."
+    },
+    "components": {
+      "buttons": {
+        "primary": "bg-primary text-black font-bold uppercase tracking-wider rounded-none skew-x-[-10deg] hover:skew-x-0 transition-transform",
+        "secondary": "border border-white/20 text-white hover:bg-white/10 rounded-none uppercase tracking-wider",
+        "ghost": "text-primary hover:text-primary/80 hover:underline decoration-2 underline-offset-4"
+      },
+      "cards": {
+        "nft_card": "group relative bg-white/5 border border-white/10 overflow-hidden hover:border-primary/50 transition-colors duration-300",
+        "stat_card": "bg-black/40 border border-white/5 p-6 flex flex-col gap-2"
+      },
+      "inputs": {
+        "default": "bg-black/20 border border-white/10 focus:border-primary focus:ring-1 focus:ring-primary/50 rounded-none h-12 px-4 text-white placeholder:text-white/30"
+      }
+    },
+    "motion": {
+      "library": "Framer Motion",
+      "preferences": {
+        "reduced_motion": "respect-user-settings",
+        "default_transition": {
+          "type": "spring",
+          "stiffness": 100,
+          "damping": 20
+        }
+      },
+      "types": {
+        "hover": "scale-[1.02] brightness-110",
+        "tap": "scale-[0.98]",
+        "entrance": "opacity-0 y-4 -> opacity-100 y-0 (staggered)"
+      }
+    },
+    "3d_integration": {
+      "library": "React Three Fiber (R3F) + Drei",
+      "usage": {
+        "hero": "Interactive 3D floating elements (Abstract shapes or featured NFT)",
+        "viewer": "360-degree view for Cars and Real Estate tours",
+        "background": "Subtle particle systems or floating mesh networks"
+      }
+    },
+    "assets": {
+      "icons": "Phosphor Icons (Duotone) or Lucide React",
+      "images": {
+        "real_estate": [
+          {
+            "url": "https://images.unsplash.com/photo-1767950470198-c9cd97f8ed87?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBsdXh1cnklMjBob3VzZSUyMG5pZ2h0JTIwYXJjaGl0ZWN0dXJlfGVufDB8fHx8MTc2OTMyNTMzOXww&ixlib=rb-4.1.0&q=85",
+            "category": "Real Estate",
+            "description": "Modern luxury house with pool at night"
+          },
+          {
+            "url": "https://images.unsplash.com/photo-1757924432508-d4e92411caeb?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwyfHxtb2Rlcm4lMjBsdXh1cnklMjBob3VzZSUyMG5pZ2h0JTIwYXJjaGl0ZWN0dXJlfGVufDB8fHx8MTc2OTMyNTMzOXww&ixlib=rb-4.1.0&q=85",
+            "category": "Real Estate",
+            "description": "Futuristic high-rise apartment"
+          },
+          {
+            "url": "https://images.unsplash.com/photo-1768463852120-9360d0e39912?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwzfHxtb2Rlcm4lMjBsdXh1cnklMjBob3VzZSUyMG5pZ2h0JTIwYXJjaGl0ZWN0dXJlfGVufDB8fHx8MTc2OTMyNTMzOXww&ixlib=rb-4.1.0&q=85",
+            "category": "Real Estate",
+            "description": "Modern building with palm trees"
+          }
+        ],
+        "vehicles": [
+          {
+            "url": "https://images.unsplash.com/photo-1767838533907-294330d1228b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHwxfHxjeWJlcnB1bmslMjBzcG9ydHMlMjBjYXIlMjBuZW9ufGVufDB8fHx8MTc2OTMyNTMyM3ww&ixlib=rb-4.1.0&q=85",
+            "category": "Vehicles",
+            "description": "Cyberpunk sports car on city street"
+          },
+          {
+            "url": "https://images.unsplash.com/photo-1759926953901-468ce451805a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHwyfHxjeWJlcnB1bmslMjBzcG9ydHMlMjBjYXIlMjBuZW9ufGVufDB8fHx8MTc2OTMyNTMyM3ww&ixlib=rb-4.1.0&q=85",
+            "category": "Vehicles",
+            "description": "Futuristic car in red tunnel"
+          }
+        ],
+        "backgrounds": [
+          {
+            "url": "https://images.unsplash.com/photo-1764258560296-04404549a022?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHwzfHxjeWJlcnB1bmslMjBzcG9ydHMlMjBjYXIlMjBuZW9ufGVufDB8fHx8MTc2OTMyNTMyM3ww&ixlib=rb-4.1.0&q=85",
+            "category": "Background",
+            "description": "Abstract neon lines"
+          },
+          {
+            "url": "https://images.unsplash.com/photo-1581181780490-cd1df3c8ee40?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzOTB8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMG5lb24lMjBkaWdpdGFsJTIwbWV0YXZlcnNlJTIwYmFja2dyb3VuZHxlbnwwfHx8fDE3NjkzMjUzMjV8MA&ixlib=rb-4.1.0&q=85",
+            "category": "Background",
+            "description": "Black and pink floral textile (Texture)"
+          }
+        ]
+      }
+    }
+  },
+  "instructions_to_main_agent": {
+    "general": [
+      "Implement the 'Cyber-Luxury' aesthetic strictly.",
+      "Use the provided image URLs for placeholders.",
+      "Ensure all interactive elements have hover states.",
+      "Use 'Unbounded' font for all headings to give that crypto feel.",
+      "Implement the 'Bento Grid' layout for the marketplace listings."
+    ],
+    "gamification": {
+      "style": "HUD (Heads Up Display) style overlay",
+      "position": "Fixed top-right or floating bottom-right",
+      "animation": "Number counter effect when points increase"
+    },
+    "wallet_connect": {
+      "style": "Modal with glassmorphism effect",
+      "icons": "Use official brand colors for MetaMask/Coinbase but style the container to match the app"
+    }
+  },
+  "universal_guidelines": [
+    "Dark colors look good when used independently without gradients. DO NOT use dark colors as gradients",
+    "Don't make generic centered layouts, simplistic gradients, and uniform styling.",
+    "Create depth through layered design elements with z-index hierarchy",
+    "Use glass-morphism effects with backdrop filters (12-24px blur)",
+    "You MUST NOT apply universal transition. Eg: transition: all. This results in breaking transforms. Always add transitions for specific interactive elements like button, input excluding transforms",
+    "You MUST NOT center align the app container, ie do not add .App { text-align: center; } in the css file. This disrupts the human natural reading flow of text",
+    "Always use modern button styles like pill-shaped, or sharp button with interaction animations & color relevant to the app style",
+    "NEVER: use AI assistant Emoji characters like 🤖🧠💭💡🔮🎯📚🎭🎬🎪🎉🎊🎁🎀🎂🍰🎈🎨🎰💰💵💳🏦💎🪙💸🤑📊📈📉💹🔢🏆🥇 etc for icons.",
+    "Every interaction needs micro-animations - hover states, transitions, parallax effects, and entrance animations. Static = dead.",
+    "Use 2-3x more spacing than feels comfortable. Cramped designs look cheap.",
+    "Subtle grain textures, noise overlays, custom cursors, selection states, and loading animations: separates good from extraordinary.",
+    "Main agent relies on these image URLs. Missing categories (especially sponsor logos) = main agent will use placeholder text which is FORBIDDEN",
+    "Prioritize using pre-existing components from src/components/ui when applicable",
+    "Create new components that match the style and conventions of existing components when needed",
+    "Examine existing components to understand the project's component patterns before creating new ones",
+    "Components MUST use named exports (export const ComponentName = ...)",
+    "Pages MUST use default exports (export default function PageName() {...})",
+    "Use sonner for toasts",
+    "Sonner component are located in /app/src/components/ui/sonner.tsx"
+  ]
+}
