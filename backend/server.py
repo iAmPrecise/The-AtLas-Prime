@@ -203,7 +203,6 @@ async def register(user_data: UserRegister, response: Response):
         "email": user_data.email,
         "password": hashed_password,
         "name": user_data.name,
-        "wallet_address": None,
         "picture": None,
         "energy_points": 100,  # Starting bonus
         "created_at": datetime.now(timezone.utc).isoformat()
