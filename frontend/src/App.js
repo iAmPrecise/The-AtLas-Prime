@@ -1432,9 +1432,6 @@ function LeaderboardPage() {
   );
 }
 
-// Need to import useParams
-import { useParams } from 'react-router-dom';
-
 // ============ MAIN APP ============
 function App() {
   const [user, setUser] = useState(null);
