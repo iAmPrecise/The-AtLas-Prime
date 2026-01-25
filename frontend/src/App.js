@@ -1433,15 +1433,9 @@ function LeaderboardPage() {
 }
 
 // ============ MAIN APP ============
-function App() {
+function AppContent() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const location = useLocation();
-
-  // Check for session_id in hash for OAuth callback
-  if (location.hash?.includes('session_id=')) {
-    return <AuthCallback />;
-  }
 
   useEffect(() => {
     api.get('/api/auth/me')
