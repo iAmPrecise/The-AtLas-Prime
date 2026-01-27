@@ -849,9 +849,20 @@ function MarketplacePage() {
 }
 
 // Listing Card Component
-function ListingCard({ listing, showActions, onInteract }) {
+function ListingCard({ listing, showActions, onInteract, onFavoriteChange }) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { share } = useShare();
+  const { vibrate } = useHaptics();
+  const [isFavorite, setIsFavorite] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      api.get(`/api/favorites/check/${listing.listing_id}`)
+        .then(data => setIsFavorite(data.is_favorite))
+        .catch(() => {});
+    }
+  }, [user, listing.listing_id]);
 
   const handleClick = async () => {
     if (user && onInteract) {
@@ -863,6 +874,44 @@ function ListingCard({ listing, showActions, onInteract }) {
       }
     }
     navigate(`/listing/${listing.listing_id}`);
+  };
+
+  const handleFavorite = async (e) => {
+    e.stopPropagation();
+    if (!user) {
+      toast.error('Please login to add favorites');
+      return;
+    }
+    vibrate(50);
+    try {
+      if (isFavorite) {
+        await api.post('/api/favorites/remove', { listing_id: listing.listing_id });
+        toast.success('Removed from favorites');
+      } else {
+        await api.post('/api/favorites/add', { listing_id: listing.listing_id });
+        toast.success('Added to favorites');
+      }
+      setIsFavorite(!isFavorite);
+      onFavoriteChange?.();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const handleShare = async (e) => {
+    e.stopPropagation();
+    vibrate(50);
+    const url = `${window.location.origin}/listing/${listing.listing_id}`;
+    const result = await share({
+      title: listing.title,
+      text: `Check out this ${listing.category === 'real_estate' ? 'property' : 'vehicle'} on AtLas Prime!`,
+      url
+    });
+    
+    if (user && result) {
+      api.post(`/api/share/listing/${listing.listing_id}`).catch(() => {});
+      toast.success(result === 'clipboard' ? 'Link copied!' : 'Shared successfully! +10 Energy');
+    }
   };
 
   const handleMintNFT = async (e) => {
@@ -890,6 +939,7 @@ function ListingCard({ listing, showActions, onInteract }) {
           src={listing.images?.[0] || 'https://images.unsplash.com/photo-1767950470198-c9cd97f8ed87?w=400&q=80'}
           alt={listing.title}
           className="w-full h-full object-cover"
+          loading="lazy"
         />
         {listing.nft_minted && (
           <div className="absolute top-3 right-3 px-3 py-1 bg-secondary/90 text-black text-xs font-bold rounded-full flex items-center gap-1">
@@ -904,10 +954,43 @@ function ListingCard({ listing, showActions, onInteract }) {
             <span className="flex items-center gap-1"><Car size={14} /> Vehicle</span>
           )}
         </div>
+        {/* Action buttons overlay */}
+        <div className="absolute bottom-3 right-3 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <button
+            onClick={handleFavorite}
+            className={`p-2 rounded-full transition-colors ${isFavorite ? 'bg-accent-error text-white' : 'glass-heavy hover:bg-white/20'}`}
+            data-testid="favorite-btn"
+          >
+            <Heart size={18} weight={isFavorite ? 'fill' : 'regular'} />
+          </button>
+          <button
+            onClick={handleShare}
+            className="p-2 glass-heavy rounded-full hover:bg-white/20 transition-colors"
+            data-testid="share-btn"
+          >
+            <ShareNetwork size={18} />
+          </button>
+        </div>
       </div>
       
       <div className="p-5">
-        <h3 className="font-unbounded font-bold text-lg mb-2 truncate">{listing.title}</h3>
+        <div className="flex items-start justify-between mb-2">
+          <h3 className="font-unbounded font-bold text-lg truncate flex-1">{listing.title}</h3>
+          <div className="flex gap-1 ml-2">
+            <button
+              onClick={handleFavorite}
+              className={`p-1.5 rounded-lg transition-colors ${isFavorite ? 'text-accent-error' : 'text-neutral-400 hover:text-white'}`}
+            >
+              <Heart size={18} weight={isFavorite ? 'fill' : 'regular'} />
+            </button>
+            <button
+              onClick={handleShare}
+              className="p-1.5 rounded-lg text-neutral-400 hover:text-white transition-colors"
+            >
+              <ShareNetwork size={18} />
+            </button>
+          </div>
+        </div>
         <p className="text-neutral-400 text-sm line-clamp-2 mb-4">{listing.description}</p>
         
         <div className="flex items-center justify-between">
