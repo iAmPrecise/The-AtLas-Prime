@@ -3,15 +3,68 @@
   <head>
     <meta charset="utf-8" />
     <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    
+    <!-- PWA Meta Tags -->
     <meta name="theme-color" content="#030014" />
-    <meta name="description" content="AtLas Prime - NFT Metaverse Marketplace for Real Estate & Vehicles" />
+    <meta name="background-color" content="#030014" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="AtLas Prime" />
+    <meta name="application-name" content="AtLas Prime" />
+    <meta name="msapplication-TileColor" content="#030014" />
+    <meta name="msapplication-tap-highlight" content="no" />
+    
+    <!-- SEO Meta Tags -->
+    <meta name="description" content="AtLas Prime - The first NFT marketplace combining real estate, vehicles, and interactive metaverse walkthroughs. Every tap generates energy." />
+    <meta name="keywords" content="NFT, marketplace, real estate, vehicles, metaverse, blockchain, crypto, ethereum" />
+    <meta name="author" content="AtLas Prime" />
+    
+    <!-- Open Graph / Social -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="AtLas Prime | NFT Metaverse Marketplace" />
+    <meta property="og:description" content="The first NFT marketplace combining real estate, vehicles, and interactive metaverse walkthroughs." />
+    <meta property="og:image" content="https://images.unsplash.com/photo-1767950470198-c9cd97f8ed87?w=1200&q=80" />
+    
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="AtLas Prime | NFT Metaverse Marketplace" />
+    <meta name="twitter:description" content="The first NFT marketplace combining real estate, vehicles, and interactive metaverse walkthroughs." />
+    
+    <!-- Apple Touch Icons -->
     <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="%PUBLIC_URL%/logo192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/logo192.png" />
+    <link rel="apple-touch-icon" sizes="167x167" href="%PUBLIC_URL%/logo192.png" />
+    
+    <!-- Manifest -->
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    
+    <!-- Preconnect for performance -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://images.unsplash.com" />
+    
     <title>AtLas Prime | NFT Metaverse Marketplace</title>
   </head>
   <body>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <noscript>You need to enable JavaScript to run AtLas Prime.</noscript>
     <div id="root"></div>
+    
+    <!-- Service Worker Registration -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/service-worker.js')
+            .then((registration) => {
+              console.log('SW registered:', registration.scope);
+            })
+            .catch((error) => {
+              console.log('SW registration failed:', error);
+            });
+        });
+      }
+    </script>
   </body>
 </html>
