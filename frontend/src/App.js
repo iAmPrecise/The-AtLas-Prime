@@ -1,12 +1,14 @@
-import React, { useState, useEffect, createContext, useContext, useRef } from 'react';
+import React, { useState, useEffect, createContext, useContext, useRef, useCallback } from 'react';
 import { Routes, Route, useLocation, useNavigate, Link, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   House, Car, Wallet, Lightning, Trophy, Plus, User, SignOut, 
   MagnifyingGlass, List, ArrowRight, Eye, Sparkle, Hexagon,
-  Buildings, CarProfile, Image as ImageIcon, X, Check, Copy
+  Buildings, CarProfile, Image as ImageIcon, X, Check, Copy,
+  Heart, ShareNetwork, Bell, Download, Funnel, WifiSlash, Gear
 } from '@phosphor-icons/react';
 import { Toaster, toast } from 'sonner';
+import { usePWAInstall, useOnlineStatus, useShare, useDebounce, useHaptics } from './hooks/usePWA';
 import './App.css';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL || '';
