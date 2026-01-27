@@ -60,6 +60,9 @@ async def startup_db():
     await db.users.create_index("wallet_address", unique=True, sparse=True)
     await db.listings.create_index("listing_id", unique=True)
     await db.energy_points.create_index("user_id")
+    await db.favorites.create_index([("user_id", 1), ("listing_id", 1)], unique=True)
+    await db.notifications.create_index("user_id")
+    await db.search_history.create_index("user_id")
 
 @app.on_event("shutdown")
 async def shutdown_db():
