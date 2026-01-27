@@ -28,6 +28,16 @@
 - [x] AI analysis: +10 energy
 - [x] Leaderboard display
 
+### Referral System ✅ NEW
+- [x] Unique referral codes per user (ATLAS + user ID suffix)
+- [x] Referrer bonus: +250 energy per successful referral
+- [x] Referee bonus: +150 energy for joining via referral
+- [x] Referral link sharing (copy/native share)
+- [x] Referral stats tracking (count, energy earned)
+- [x] Referral leaderboard (top referrers)
+- [x] Recent referrals list
+- [x] Automatic notification to referrer
+
 ### Modern Features (Added)
 - [x] PWA Support (installable on all devices)
 - [x] Service Worker for offline caching
