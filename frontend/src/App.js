@@ -454,12 +454,34 @@ function LandingPage() {
 function LoginPage() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [referralCode, setReferralCode] = useState('');
+  const [referralInfo, setReferralInfo] = useState(null);
   const [loading, setLoading] = useState(false);
   const [showWalletModal, setShowWalletModal] = useState(false);
+
+  // Check for referral code in URL
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const ref = params.get('ref');
+    if (ref) {
+      setReferralCode(ref);
+      setMode('register');
+      // Validate the referral code
+      api.get(`/api/referral/validate/${ref}`)
+        .then(data => {
+          if (data.valid) {
+            setReferralInfo(data);
+            toast.success(`You were referred by ${data.referrer_name}! You'll get +${data.bonus_energy} bonus energy!`);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [location.search]);
 
   useEffect(() => {
     if (user) navigate('/dashboard', { replace: true });
@@ -470,8 +492,12 @@ function LoginPage() {
     setLoading(true);
     try {
       if (mode === 'register') {
-        await api.post('/api/auth/register', { email, password, name });
-        toast.success('Account created! Welcome to AtLas Prime');
+        const result = await api.post('/api/auth/register', { email, password, name, referral_code: referralCode });
+        if (result.was_referred) {
+          toast.success(`Account created! You received +${150 + 100} bonus energy from referral!`);
+        } else {
+          toast.success('Account created! Welcome to AtLas Prime');
+        }
       } else {
         await api.post('/api/auth/login', { email, password });
         toast.success('Welcome back!');
