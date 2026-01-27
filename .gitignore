@@ -37,3 +37,7 @@ htmlcov/
 
 # Note: .env files are NOT ignored - they are needed for Emergent deployment
 # The platform auto-manages secrets in production
+-e 
+# Environment files
+*.env
+*.env.*
