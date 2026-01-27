@@ -195,6 +195,14 @@ async def get_current_user(request: Request) -> dict:
 
 # ============ AUTH ENDPOINTS ============
 
+# Referral bonus amounts
+REFERRER_BONUS = 250  # Bonus for the person who referred
+REFEREE_BONUS = 150   # Bonus for the new user who was referred (on top of 100 starting)
+
+def generate_referral_code(user_id: str) -> str:
+    """Generate a unique referral code from user_id"""
+    return f"ATLAS{user_id[-8:].upper()}"
+
 @app.post("/api/auth/register")
 async def register(user_data: UserRegister, response: Response):
     # Check if email exists
@@ -204,14 +212,62 @@ async def register(user_data: UserRegister, response: Response):
     
     user_id = f"user_{uuid.uuid4().hex[:12]}"
     hashed_password = pwd_context.hash(user_data.password)
+    referral_code = generate_referral_code(user_id)
+    
+    # Calculate starting energy
+    starting_energy = 100
+    referred_by = None
+    
+    # Check if valid referral code was provided
+    if user_data.referral_code:
+        referrer = await db.users.find_one({"referral_code": user_data.referral_code.upper()})
+        if referrer:
+            referred_by = referrer["user_id"]
+            starting_energy += REFEREE_BONUS  # Extra bonus for being referred
+            
+            # Award referrer bonus
+            await db.users.update_one(
+                {"user_id": referrer["user_id"]},
+                {
+                    "$inc": {
+                        "energy_points": REFERRER_BONUS,
+                        "referral_count": 1,
+                        "referral_energy_earned": REFERRER_BONUS
+                    }
+                }
+            )
+            
+            # Create notification for referrer
+            await db.notifications.insert_one({
+                "user_id": referrer["user_id"],
+                "title": "New Referral!",
+                "message": f"{user_data.name} joined using your referral code! You earned +{REFERRER_BONUS} energy!",
+                "type": "energy",
+                "read": False,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            })
+            
+            # Track referral
+            await db.referrals.insert_one({
+                "referrer_id": referrer["user_id"],
+                "referee_id": user_id,
+                "referee_name": user_data.name,
+                "energy_awarded": REFERRER_BONUS,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            })
     
     user_doc = {
         "user_id": user_id,
         "email": user_data.email,
         "password": hashed_password,
         "name": user_data.name,
+        "wallet_address": None,
         "picture": None,
-        "energy_points": 100,  # Starting bonus
+        "energy_points": starting_energy,
+        "referral_code": referral_code,
+        "referred_by": referred_by,
+        "referral_count": 0,
+        "referral_energy_earned": 0,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     
@@ -232,7 +288,9 @@ async def register(user_data: UserRegister, response: Response):
         "user_id": user_id,
         "email": user_data.email,
         "name": user_data.name,
-        "energy_points": 100,
+        "energy_points": starting_energy,
+        "referral_code": referral_code,
+        "was_referred": referred_by is not None,
         "token": token
     }
 
