@@ -1041,6 +1041,62 @@ async def track_share(listing_id: str, user: dict = Depends(get_current_user)):
     
     return {"message": "Share tracked", "points_earned": 10}
 
+# ============ REFERRAL SYSTEM ============
+
+@app.get("/api/referral/stats")
+async def get_referral_stats(user: dict = Depends(get_current_user)):
+    """Get user's referral statistics"""
+    # Get list of people they referred
+    referrals = await db.referrals.find(
+        {"referrer_id": user["user_id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    
+    return {
+        "referral_code": user.get("referral_code"),
+        "referral_link": f"/register?ref={user.get('referral_code', '')}",
+        "referral_count": user.get("referral_count", 0),
+        "total_energy_earned": user.get("referral_energy_earned", 0),
+        "referrer_bonus": REFERRER_BONUS,
+        "referee_bonus": REFEREE_BONUS,
+        "recent_referrals": referrals[:10]
+    }
+
+@app.get("/api/referral/validate/{code}")
+async def validate_referral_code(code: str):
+    """Validate if a referral code is valid"""
+    user = await db.users.find_one({"referral_code": code.upper()}, {"_id": 0, "password": 0, "email": 0})
+    if not user:
+        return {"valid": False}
+    
+    return {
+        "valid": True,
+        "referrer_name": user.get("name"),
+        "bonus_energy": REFEREE_BONUS
+    }
+
+@app.get("/api/referral/leaderboard")
+async def get_referral_leaderboard(limit: int = 10):
+    """Get top referrers leaderboard"""
+    cursor = db.users.find(
+        {"referral_count": {"$gt": 0}},
+        {"_id": 0, "user_id": 1, "name": 1, "picture": 1, "referral_count": 1, "referral_energy_earned": 1}
+    ).sort("referral_count", -1).limit(limit)
+    
+    users = await cursor.to_list(length=limit)
+    
+    return [
+        {
+            "rank": i + 1,
+            "user_id": u["user_id"],
+            "name": u["name"],
+            "picture": u.get("picture"),
+            "referral_count": u.get("referral_count", 0),
+            "energy_earned": u.get("referral_energy_earned", 0)
+        }
+        for i, u in enumerate(users)
+    ]
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8001)
