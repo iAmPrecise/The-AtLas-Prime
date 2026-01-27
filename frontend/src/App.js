@@ -5,7 +5,7 @@ import {
   House, Car, Wallet, Lightning, Trophy, Plus, User, SignOut, 
   MagnifyingGlass, List, ArrowRight, Eye, Sparkle, Hexagon,
   Buildings, CarProfile, Image as ImageIcon, X, Check, Copy,
-  Heart, ShareNetwork, Bell, Download, Funnel, WifiSlash, Gear
+  Heart, ShareNetwork, Bell, Download, Funnel, WifiSlash, Gear, Users
 } from '@phosphor-icons/react';
 import { Toaster, toast } from 'sonner';
 import { usePWAInstall, useOnlineStatus, useShare, useDebounce, useHaptics } from './hooks/usePWA';
