@@ -652,6 +652,323 @@ async def get_stats():
 async def health():
     return {"status": "healthy", "service": "AtLas Prime API"}
 
+# ============ FAVORITES / WISHLIST ============
+
+class FavoriteAction(BaseModel):
+    listing_id: str
+
+@app.post("/api/favorites/add")
+async def add_favorite(data: FavoriteAction, user: dict = Depends(get_current_user)):
+    """Add listing to favorites"""
+    listing = await db.listings.find_one({"listing_id": data.listing_id})
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found")
+    
+    try:
+        await db.favorites.insert_one({
+            "user_id": user["user_id"],
+            "listing_id": data.listing_id,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+        return {"message": "Added to favorites", "listing_id": data.listing_id}
+    except:
+        raise HTTPException(status_code=400, detail="Already in favorites")
+
+@app.post("/api/favorites/remove")
+async def remove_favorite(data: FavoriteAction, user: dict = Depends(get_current_user)):
+    """Remove listing from favorites"""
+    result = await db.favorites.delete_one({
+        "user_id": user["user_id"],
+        "listing_id": data.listing_id
+    })
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Not in favorites")
+    return {"message": "Removed from favorites", "listing_id": data.listing_id}
+
+@app.get("/api/favorites")
+async def get_favorites(user: dict = Depends(get_current_user)):
+    """Get user's favorite listings"""
+    favorites = await db.favorites.find({"user_id": user["user_id"]}, {"_id": 0}).to_list(100)
+    listing_ids = [f["listing_id"] for f in favorites]
+    
+    if not listing_ids:
+        return []
+    
+    listings = await db.listings.find(
+        {"listing_id": {"$in": listing_ids}}, 
+        {"_id": 0}
+    ).to_list(100)
+    
+    return [ListingResponse(**l) for l in listings]
+
+@app.get("/api/favorites/check/{listing_id}")
+async def check_favorite(listing_id: str, user: dict = Depends(get_current_user)):
+    """Check if listing is in favorites"""
+    favorite = await db.favorites.find_one({
+        "user_id": user["user_id"],
+        "listing_id": listing_id
+    })
+    return {"is_favorite": favorite is not None}
+
+# ============ SEARCH ============
+
+@app.get("/api/search")
+async def search_listings(
+    q: Optional[str] = None,
+    category: Optional[str] = None,
+    min_price: Optional[float] = None,
+    max_price: Optional[float] = None,
+    location: Optional[str] = None,
+    bedrooms: Optional[int] = None,
+    make: Optional[str] = None,
+    sort_by: Optional[str] = "created_at",
+    sort_order: Optional[str] = "desc",
+    skip: int = 0,
+    limit: int = 20
+):
+    """Advanced search with filters"""
+    query = {}
+    
+    if q:
+        query["$or"] = [
+            {"title": {"$regex": q, "$options": "i"}},
+            {"description": {"$regex": q, "$options": "i"}},
+            {"location": {"$regex": q, "$options": "i"}},
+            {"make": {"$regex": q, "$options": "i"}},
+            {"model": {"$regex": q, "$options": "i"}}
+        ]
+    
+    if category:
+        query["category"] = category
+    if min_price is not None:
+        query["price"] = {"$gte": min_price}
+    if max_price is not None:
+        query.setdefault("price", {})["$lte"] = max_price
+    if location:
+        query["location"] = {"$regex": location, "$options": "i"}
+    if bedrooms:
+        query["bedrooms"] = {"$gte": bedrooms}
+    if make:
+        query["make"] = {"$regex": make, "$options": "i"}
+    
+    sort_direction = -1 if sort_order == "desc" else 1
+    
+    cursor = db.listings.find(query, {"_id": 0}).skip(skip).limit(limit).sort(sort_by, sort_direction)
+    listings = await cursor.to_list(length=limit)
+    
+    total = await db.listings.count_documents(query)
+    
+    return {
+        "listings": [ListingResponse(**l) for l in listings],
+        "total": total,
+        "skip": skip,
+        "limit": limit
+    }
+
+# ============ NOTIFICATIONS ============
+
+class NotificationCreate(BaseModel):
+    title: str
+    message: str
+    type: str = "info"  # info, success, warning, energy
+    url: Optional[str] = None
+
+@app.get("/api/notifications")
+async def get_notifications(user: dict = Depends(get_current_user), limit: int = 20):
+    """Get user notifications"""
+    notifications = await db.notifications.find(
+        {"user_id": user["user_id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).limit(limit).to_list(limit)
+    
+    return notifications
+
+@app.post("/api/notifications/mark-read")
+async def mark_notifications_read(user: dict = Depends(get_current_user)):
+    """Mark all notifications as read"""
+    await db.notifications.update_many(
+        {"user_id": user["user_id"], "read": False},
+        {"$set": {"read": True}}
+    )
+    return {"message": "Notifications marked as read"}
+
+@app.get("/api/notifications/unread-count")
+async def get_unread_count(user: dict = Depends(get_current_user)):
+    """Get unread notification count"""
+    count = await db.notifications.count_documents({
+        "user_id": user["user_id"],
+        "read": False
+    })
+    return {"count": count}
+
+# ============ ADMIN ENDPOINTS ============
+
+async def get_admin_user(user: dict = Depends(get_current_user)):
+    """Check if user is admin"""
+    if not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user
+
+@app.get("/api/admin/dashboard")
+async def admin_dashboard(user: dict = Depends(get_admin_user)):
+    """Admin dashboard with analytics"""
+    # Get stats
+    total_users = await db.users.count_documents({})
+    total_listings = await db.listings.count_documents({})
+    total_nfts = await db.listings.count_documents({"nft_minted": True})
+    
+    # Get energy distribution
+    energy_stats = await db.users.aggregate([
+        {"$group": {"_id": None, "total": {"$sum": "$energy_points"}, "avg": {"$avg": "$energy_points"}}}
+    ]).to_list(1)
+    
+    # Recent users
+    recent_users = await db.users.find({}, {"_id": 0, "password": 0}).sort("created_at", -1).limit(10).to_list(10)
+    
+    # Recent listings
+    recent_listings = await db.listings.find({}, {"_id": 0}).sort("created_at", -1).limit(10).to_list(10)
+    
+    # Category breakdown
+    category_stats = await db.listings.aggregate([
+        {"$group": {"_id": "$category", "count": {"$sum": 1}}}
+    ]).to_list(10)
+    
+    return {
+        "stats": {
+            "total_users": total_users,
+            "total_listings": total_listings,
+            "total_nfts": total_nfts,
+            "total_energy": energy_stats[0]["total"] if energy_stats else 0,
+            "avg_energy": round(energy_stats[0]["avg"], 2) if energy_stats else 0
+        },
+        "category_breakdown": {item["_id"]: item["count"] for item in category_stats},
+        "recent_users": recent_users,
+        "recent_listings": [ListingResponse(**l) for l in recent_listings]
+    }
+
+@app.get("/api/admin/users")
+async def admin_get_users(
+    user: dict = Depends(get_admin_user),
+    skip: int = 0,
+    limit: int = 50
+):
+    """Get all users (admin)"""
+    users = await db.users.find({}, {"_id": 0, "password": 0}).skip(skip).limit(limit).to_list(limit)
+    total = await db.users.count_documents({})
+    return {"users": users, "total": total}
+
+@app.post("/api/admin/users/{user_id}/toggle-admin")
+async def toggle_admin(user_id: str, user: dict = Depends(get_admin_user)):
+    """Toggle admin status for user"""
+    target_user = await db.users.find_one({"user_id": user_id})
+    if not target_user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    new_status = not target_user.get("is_admin", False)
+    await db.users.update_one(
+        {"user_id": user_id},
+        {"$set": {"is_admin": new_status}}
+    )
+    return {"user_id": user_id, "is_admin": new_status}
+
+@app.delete("/api/admin/listings/{listing_id}")
+async def admin_delete_listing(listing_id: str, user: dict = Depends(get_admin_user)):
+    """Delete any listing (admin)"""
+    result = await db.listings.delete_one({"listing_id": listing_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Listing not found")
+    return {"message": "Listing deleted", "listing_id": listing_id}
+
+@app.post("/api/admin/broadcast")
+async def admin_broadcast(notification: NotificationCreate, user: dict = Depends(get_admin_user)):
+    """Send notification to all users"""
+    all_users = await db.users.find({}, {"user_id": 1}).to_list(1000)
+    
+    notifications = [
+        {
+            "user_id": u["user_id"],
+            "title": notification.title,
+            "message": notification.message,
+            "type": notification.type,
+            "url": notification.url,
+            "read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        for u in all_users
+    ]
+    
+    if notifications:
+        await db.notifications.insert_many(notifications)
+    
+    return {"message": f"Broadcast sent to {len(notifications)} users"}
+
+# ============ USER PROFILE ============
+
+class ProfileUpdate(BaseModel):
+    name: Optional[str] = None
+    bio: Optional[str] = None
+    avatar_url: Optional[str] = None
+
+@app.put("/api/profile")
+async def update_profile(data: ProfileUpdate, user: dict = Depends(get_current_user)):
+    """Update user profile"""
+    update_data = {k: v for k, v in data.dict().items() if v is not None}
+    
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No data to update")
+    
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": update_data}
+    )
+    
+    return {"message": "Profile updated", "updated_fields": list(update_data.keys())}
+
+@app.get("/api/profile/{user_id}")
+async def get_public_profile(user_id: str):
+    """Get public user profile"""
+    user = await db.users.find_one(
+        {"user_id": user_id},
+        {"_id": 0, "password": 0, "email": 0}
+    )
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get user's public listings
+    listings = await db.listings.find(
+        {"creator_id": user_id},
+        {"_id": 0}
+    ).limit(10).to_list(10)
+    
+    return {
+        "user": user,
+        "listings": [ListingResponse(**l) for l in listings],
+        "listing_count": await db.listings.count_documents({"creator_id": user_id})
+    }
+
+# ============ SHARE FUNCTIONALITY ============
+
+@app.post("/api/share/listing/{listing_id}")
+async def track_share(listing_id: str, user: dict = Depends(get_current_user)):
+    """Track listing share and award energy"""
+    listing = await db.listings.find_one({"listing_id": listing_id})
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found")
+    
+    # Award energy for sharing
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$inc": {"energy_points": 10}}
+    )
+    
+    # Track share
+    await db.listings.update_one(
+        {"listing_id": listing_id},
+        {"$inc": {"shares": 1}}
+    )
+    
+    return {"message": "Share tracked", "points_earned": 10}
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8001)
