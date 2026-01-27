@@ -2245,6 +2245,14 @@ function AppContent() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/referral"
+            element={
+              <ProtectedRoute>
+                <ReferralPage />
+              </ProtectedRoute>
+            }
+          />
         </Routes>
         <EnergyHUD />
         <PWAInstallBanner />
