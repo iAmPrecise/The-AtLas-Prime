@@ -79,6 +79,7 @@ class UserRegister(BaseModel):
     email: str
     password: str
     name: str
+    referral_code: Optional[str] = None  # Code of the referrer
 
 class UserLogin(BaseModel):
     email: str
