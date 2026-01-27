@@ -97,6 +97,9 @@ class UserResponse(BaseModel):
     wallet_address: Optional[str] = None
     picture: Optional[str] = None
     energy_points: int = 0
+    referral_code: Optional[str] = None
+    referral_count: int = 0
+    referral_energy_earned: int = 0
     created_at: str
 
 class ListingCreate(BaseModel):
