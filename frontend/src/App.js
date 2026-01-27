@@ -1923,13 +1923,31 @@ function AppContent() {
   return (
     <AuthContext.Provider value={{ user, loading, login, logout, addEnergy }}>
       <div className="min-h-screen bg-background">
+        <OfflineIndicator />
         <Navbar />
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/marketplace" element={<MarketplacePage />} />
+          <Route path="/search" element={<SearchPage />} />
           <Route path="/listing/:listing_id" element={<ListingDetailPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
+          <Route
+            path="/favorites"
+            element={
+              <ProtectedRoute>
+                <FavoritesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <ProtectedRoute>
+                <NotificationsPage />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/dashboard"
             element={
@@ -1948,6 +1966,7 @@ function AppContent() {
           />
         </Routes>
         <EnergyHUD />
+        <PWAInstallBanner />
         <Toaster
           position="top-right"
           toastOptions={{
