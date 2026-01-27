@@ -320,6 +320,8 @@ async def login(user_data: UserLogin, response: Response):
         "name": user["name"],
         "wallet_address": user.get("wallet_address"),
         "energy_points": user.get("energy_points", 0),
+        "referral_code": user.get("referral_code"),
+        "referral_count": user.get("referral_count", 0),
         "token": token
     }
 
