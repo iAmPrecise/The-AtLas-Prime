@@ -722,6 +722,12 @@ async def get_stats():
         "total_energy_generated": total_energy[0]["total"] if total_energy else 0
     }
 
+# Health check endpoints - both /health and /api/health for deployment compatibility
+@app.get("/health")
+async def health_root():
+    """Root health check for Kubernetes/deployment systems"""
+    return {"status": "healthy", "service": "AtLas Prime API"}
+
 @app.get("/api/health")
 async def health():
     return {"status": "healthy", "service": "AtLas Prime API"}
