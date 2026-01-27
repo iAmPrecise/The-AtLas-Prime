@@ -786,7 +786,7 @@ function DashboardPage() {
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <div className="glass p-6 rounded-xl" data-testid="dashboard-energy-stat">
             <Lightning size={32} weight="duotone" className="text-secondary mb-4" />
             <p className="font-mono text-3xl font-bold text-secondary">{user?.energy_points || 0}</p>
@@ -806,6 +806,37 @@ function DashboardPage() {
             <Hexagon size={32} weight="duotone" className="text-accent-pink mb-4" />
             <p className="font-mono text-3xl font-bold">{listings.filter(l => l.nft_minted).length}</p>
             <p className="text-sm text-neutral-400">NFTs Minted</p>
+          </div>
+        </div>
+
+        {/* Referral Banner */}
+        <div className="glass p-6 rounded-xl mb-12 bg-gradient-to-r from-secondary/10 to-amber-600/10 border border-secondary/30">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-secondary to-amber-600 flex items-center justify-center">
+                <Users size={28} className="text-black" />
+              </div>
+              <div>
+                <h3 className="font-unbounded font-bold text-lg">Invite Friends & Earn</h3>
+                <p className="text-neutral-400 text-sm">
+                  Get <span className="text-secondary font-bold">+250 energy</span> for each friend you refer!
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="text-center">
+                <p className="text-xs text-neutral-400">Your Referrals</p>
+                <p className="font-mono text-2xl font-bold">{user?.referral_count || 0}</p>
+              </div>
+              <button
+                onClick={() => navigate('/referral')}
+                className="btn-primary px-6 py-3 rounded flex items-center gap-2"
+                data-testid="referral-btn"
+              >
+                <span>Invite Friends</span>
+                <ArrowRight size={18} />
+              </button>
+            </div>
           </div>
         </div>
 
