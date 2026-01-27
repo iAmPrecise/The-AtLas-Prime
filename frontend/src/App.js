@@ -563,18 +563,46 @@ function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'register' && (
-              <div>
-                <label className="block text-sm text-neutral-400 mb-2">Name</label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="input-cyber w-full h-12 px-4 rounded"
-                  placeholder="Your name"
-                  required
-                  data-testid="register-name-input"
-                />
-              </div>
+              <>
+                <div>
+                  <label className="block text-sm text-neutral-400 mb-2">Name</label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="input-cyber w-full h-12 px-4 rounded"
+                    placeholder="Your name"
+                    required
+                    data-testid="register-name-input"
+                  />
+                </div>
+                {/* Referral Code Field */}
+                <div>
+                  <label className="block text-sm text-neutral-400 mb-2">
+                    Referral Code <span className="text-neutral-500">(optional)</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={referralCode}
+                      onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                      className={`input-cyber w-full h-12 px-4 rounded ${referralInfo ? 'border-accent-success' : ''}`}
+                      placeholder="ATLAS12345678"
+                      data-testid="referral-code-input"
+                    />
+                    {referralInfo && (
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                        <Check size={20} className="text-accent-success" />
+                      </div>
+                    )}
+                  </div>
+                  {referralInfo && (
+                    <p className="text-xs text-accent-success mt-1">
+                      Referred by {referralInfo.referrer_name} • +{referralInfo.bonus_energy} bonus energy!
+                    </p>
+                  )}
+                </div>
+              </>
             )}
             <div>
               <label className="block text-sm text-neutral-400 mb-2">Email</label>
