@@ -1943,6 +1943,233 @@ function SearchPage() {
   );
 }
 
+// Referral Page
+function ReferralPage() {
+  const { user } = useAuth();
+  const { share } = useShare();
+  const { vibrate } = useHaptics();
+  const [stats, setStats] = useState(null);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    Promise.all([
+      api.get('/api/referral/stats'),
+      api.get('/api/referral/leaderboard')
+    ])
+      .then(([statsData, leaderboardData]) => {
+        setStats(statsData);
+        setLeaderboard(leaderboardData);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, []);
+
+  const referralLink = `${window.location.origin}/login?ref=${user?.referral_code || ''}`;
+
+  const handleCopy = async () => {
+    vibrate(50);
+    try {
+      await navigator.clipboard.writeText(referralLink);
+      setCopied(true);
+      toast.success('Referral link copied!');
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      toast.error('Failed to copy');
+    }
+  };
+
+  const handleShare = async () => {
+    vibrate(50);
+    const result = await share({
+      title: 'Join AtLas Prime!',
+      text: `Join me on AtLas Prime - the NFT metaverse marketplace! Use my referral code ${user?.referral_code} to get +150 bonus energy!`,
+      url: referralLink
+    });
+    if (result) {
+      toast.success(result === 'clipboard' ? 'Link copied!' : 'Shared successfully!');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center pt-20">
+        <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background pt-24 pb-32 px-6" data-testid="referral-page">
+      <div className="max-w-4xl mx-auto">
+        {/* Header */}
+        <div className="text-center mb-12">
+          <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-secondary to-amber-600 flex items-center justify-center">
+            <User size={40} className="text-black" />
+          </div>
+          <h1 className="font-unbounded text-3xl font-bold mb-2">
+            Invite Friends, <span className="gradient-text-gold">Earn Energy</span>
+          </h1>
+          <p className="text-neutral-400 max-w-lg mx-auto">
+            Share your referral code and earn <span className="text-secondary font-bold">+{stats?.referrer_bonus || 250} energy</span> for every friend who joins. 
+            They get <span className="text-secondary font-bold">+{stats?.referee_bonus || 150} bonus energy</span> too!
+          </p>
+        </div>
+
+        {/* Referral Code Card */}
+        <div className="glass p-8 rounded-2xl mb-8">
+          <div className="text-center mb-6">
+            <p className="text-sm text-neutral-400 mb-2">Your Referral Code</p>
+            <p className="font-mono text-4xl font-bold text-secondary tracking-wider" data-testid="referral-code">
+              {user?.referral_code || 'N/A'}
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-4 max-w-md mx-auto">
+            <div className="flex-1 relative">
+              <input
+                type="text"
+                value={referralLink}
+                readOnly
+                className="input-cyber w-full h-12 px-4 pr-12 rounded text-sm"
+              />
+              <button
+                onClick={handleCopy}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-2 hover:bg-white/10 rounded"
+                data-testid="copy-link-btn"
+              >
+                {copied ? <Check size={20} className="text-accent-success" /> : <Copy size={20} />}
+              </button>
+            </div>
+            <button
+              onClick={handleShare}
+              className="btn-primary px-6 h-12 rounded flex items-center justify-center gap-2"
+              data-testid="share-referral-btn"
+            >
+              <ShareNetwork size={20} />
+              <span>Share</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Stats Grid */}
+        <div className="grid grid-cols-3 gap-6 mb-12">
+          <div className="glass p-6 rounded-xl text-center">
+            <User size={32} weight="duotone" className="text-primary mx-auto mb-3" />
+            <p className="font-mono text-3xl font-bold">{stats?.referral_count || 0}</p>
+            <p className="text-sm text-neutral-400">Friends Referred</p>
+          </div>
+          <div className="glass p-6 rounded-xl text-center">
+            <Lightning size={32} weight="fill" className="text-secondary mx-auto mb-3" />
+            <p className="font-mono text-3xl font-bold text-secondary">{stats?.total_energy_earned || 0}</p>
+            <p className="text-sm text-neutral-400">Energy Earned</p>
+          </div>
+          <div className="glass p-6 rounded-xl text-center">
+            <Trophy size={32} weight="duotone" className="text-accent-purple mx-auto mb-3" />
+            <p className="font-mono text-3xl font-bold">
+              #{leaderboard.findIndex(l => l.user_id === user?.user_id) + 1 || '-'}
+            </p>
+            <p className="text-sm text-neutral-400">Referral Rank</p>
+          </div>
+        </div>
+
+        {/* Recent Referrals */}
+        {stats?.recent_referrals?.length > 0 && (
+          <div className="mb-12">
+            <h2 className="font-unbounded text-xl font-bold mb-4">Recent Referrals</h2>
+            <div className="space-y-3">
+              {stats.recent_referrals.map((ref, i) => (
+                <div key={i} className="glass p-4 rounded-xl flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-accent-purple flex items-center justify-center">
+                      <User size={20} className="text-white" />
+                    </div>
+                    <div>
+                      <p className="font-medium">{ref.referee_name}</p>
+                      <p className="text-xs text-neutral-400">
+                        {new Date(ref.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 text-secondary">
+                    <Lightning size={18} weight="fill" />
+                    <span className="font-mono font-bold">+{ref.energy_awarded}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Top Referrers Leaderboard */}
+        <div>
+          <h2 className="font-unbounded text-xl font-bold mb-4">Top Referrers</h2>
+          {leaderboard.length === 0 ? (
+            <div className="glass p-8 rounded-xl text-center">
+              <Trophy size={48} weight="duotone" className="text-neutral-500 mx-auto mb-4" />
+              <p className="text-neutral-400">Be the first to refer friends!</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {leaderboard.map((entry, i) => (
+                <motion.div
+                  key={entry.user_id}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: i * 0.05 }}
+                  className={`glass p-4 rounded-xl flex items-center gap-4 ${
+                    entry.user_id === user?.user_id ? 'neon-border' : ''
+                  }`}
+                >
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${
+                    i === 0 ? 'bg-yellow-500 text-black' :
+                    i === 1 ? 'bg-neutral-400 text-black' :
+                    i === 2 ? 'bg-amber-700 text-white' :
+                    'bg-white/10'
+                  }`}>
+                    {entry.rank}
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium">{entry.name}</p>
+                    <p className="text-xs text-neutral-400">{entry.referral_count} referrals</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Lightning size={20} weight="fill" className="text-secondary" />
+                    <span className="font-mono font-bold text-secondary">
+                      {entry.energy_earned.toLocaleString()}
+                    </span>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* How It Works */}
+        <div className="mt-12 glass p-8 rounded-2xl">
+          <h2 className="font-unbounded text-xl font-bold mb-6 text-center">How It Works</h2>
+          <div className="grid md:grid-cols-3 gap-6">
+            {[
+              { step: 1, title: 'Share Your Code', desc: 'Copy your unique referral link or share directly' },
+              { step: 2, title: 'Friend Signs Up', desc: 'They create an account using your referral code' },
+              { step: 3, title: 'Both Earn Energy', desc: `You get +${stats?.referrer_bonus || 250}, they get +${stats?.referee_bonus || 150}` }
+            ].map((item) => (
+              <div key={item.step} className="text-center">
+                <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-gradient-to-br from-primary to-accent-purple flex items-center justify-center font-bold text-lg">
+                  {item.step}
+                </div>
+                <h3 className="font-bold mb-2">{item.title}</h3>
+                <p className="text-sm text-neutral-400">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ============ MAIN APP ============
 function AppContent() {
   const [user, setUser] = useState(null);
