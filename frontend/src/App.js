@@ -107,10 +107,78 @@ function ProtectedRoute({ children }) {
   return user ? children : null;
 }
 
+// ============ PWA COMPONENTS ============
+function PWAInstallBanner() {
+  const { isInstallable, install } = usePWAInstall();
+  const [dismissed, setDismissed] = useState(false);
+
+  if (!isInstallable || dismissed) return null;
+
+  return (
+    <motion.div
+      initial={{ y: 100, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      exit={{ y: 100, opacity: 0 }}
+      className="fixed bottom-20 left-4 right-4 md:left-auto md:right-6 md:w-96 z-50"
+    >
+      <div className="glass-heavy p-4 rounded-xl flex items-center gap-4">
+        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-accent-purple flex items-center justify-center">
+          <Download size={24} className="text-white" />
+        </div>
+        <div className="flex-1">
+          <p className="font-bold text-sm">Install AtLas Prime</p>
+          <p className="text-xs text-neutral-400">Get the full app experience</p>
+        </div>
+        <button
+          onClick={() => { install(); setDismissed(true); }}
+          className="btn-primary px-4 py-2 text-sm rounded"
+          data-testid="pwa-install-btn"
+        >
+          <span>Install</span>
+        </button>
+        <button
+          onClick={() => setDismissed(true)}
+          className="p-2 hover:bg-white/10 rounded-lg"
+        >
+          <X size={16} />
+        </button>
+      </div>
+    </motion.div>
+  );
+}
+
+function OfflineIndicator() {
+  const isOnline = useOnlineStatus();
+
+  if (isOnline) return null;
+
+  return (
+    <motion.div
+      initial={{ y: -50 }}
+      animate={{ y: 0 }}
+      className="fixed top-20 left-1/2 -translate-x-1/2 z-50"
+    >
+      <div className="glass-heavy px-4 py-2 rounded-full flex items-center gap-2 text-amber-400">
+        <WifiSlash size={18} />
+        <span className="text-sm font-medium">You're offline</span>
+      </div>
+    </motion.div>
+  );
+}
+
 // ============ COMPONENTS ============
 function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [notificationCount, setNotificationCount] = useState(0);
+
+  useEffect(() => {
+    if (user) {
+      api.get('/api/notifications/unread-count')
+        .then(data => setNotificationCount(data.count))
+        .catch(() => {});
+    }
+  }, [user]);
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-40 glass-heavy">
@@ -130,9 +198,14 @@ function Navbar() {
             Leaderboard
           </Link>
           {user && (
-            <Link to="/create" className="text-neutral-300 hover:text-primary transition-colors" data-testid="nav-create">
-              Create Listing
-            </Link>
+            <>
+              <Link to="/favorites" className="text-neutral-300 hover:text-primary transition-colors" data-testid="nav-favorites">
+                Favorites
+              </Link>
+              <Link to="/create" className="text-neutral-300 hover:text-primary transition-colors" data-testid="nav-create">
+                Create Listing
+              </Link>
+            </>
           )}
         </div>
 
@@ -143,6 +216,18 @@ function Navbar() {
                 <Lightning size={20} weight="fill" className="text-secondary" />
                 <span className="font-mono text-secondary font-bold">{user.energy_points || 0}</span>
               </div>
+              <button
+                onClick={() => navigate('/notifications')}
+                className="relative p-2 glass rounded-full hover:bg-white/10 transition-colors"
+                data-testid="nav-notifications"
+              >
+                <Bell size={20} />
+                {notificationCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-5 h-5 bg-accent-error text-white text-xs rounded-full flex items-center justify-center">
+                    {notificationCount > 9 ? '9+' : notificationCount}
+                  </span>
+                )}
+              </button>
               <button
                 onClick={() => navigate('/dashboard')}
                 className="flex items-center gap-2 px-4 py-2 glass rounded-full hover:bg-white/10 transition-colors"
