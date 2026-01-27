@@ -1,10 +1,3 @@
-# Environment files
-*.env
-*.env.*
-.env.local
-.env.development
-.env.production
-
 # Dependencies
 node_modules/
 __pycache__/
@@ -41,3 +34,6 @@ htmlcov/
 # Misc
 *.bak
 *.tmp
+
+# Note: .env files are NOT ignored - they are needed for Emergent deployment
+# The platform auto-manages secrets in production
