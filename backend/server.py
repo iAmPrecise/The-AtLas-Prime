@@ -393,13 +393,19 @@ async def google_session(request: Request, response: Response):
     
     if not user:
         user_id = f"user_{uuid.uuid4().hex[:12]}"
+        referral_code = generate_referral_code(user_id)
         user_doc = {
             "user_id": user_id,
             "email": email,
             "name": name,
             "picture": picture,
+            "wallet_address": None,
             "password": None,
             "energy_points": 100,
+            "referral_code": referral_code,
+            "referred_by": None,
+            "referral_count": 0,
+            "referral_energy_earned": 0,
             "created_at": datetime.now(timezone.utc).isoformat()
         }
         await db.users.insert_one(user_doc)
@@ -430,6 +436,7 @@ async def google_session(request: Request, response: Response):
         "name": name,
         "picture": picture,
         "energy_points": user.get("energy_points", 0),
+        "referral_code": user.get("referral_code"),
         "token": token
     }
 
@@ -442,6 +449,9 @@ async def get_me(user: dict = Depends(get_current_user)):
         wallet_address=user.get("wallet_address"),
         picture=user.get("picture"),
         energy_points=user.get("energy_points", 0),
+        referral_code=user.get("referral_code"),
+        referral_count=user.get("referral_count", 0),
+        referral_energy_earned=user.get("referral_energy_earned", 0),
         created_at=user.get("created_at", "")
     )
 
