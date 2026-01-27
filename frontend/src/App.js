@@ -1602,6 +1602,293 @@ function LeaderboardPage() {
   );
 }
 
+// Favorites Page
+function FavoritesPage() {
+  const [favorites, setFavorites] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadFavorites = () => {
+    api.get('/api/favorites')
+      .then(setFavorites)
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadFavorites();
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-background pt-24 pb-32 px-6" data-testid="favorites-page">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-8">
+          <h1 className="font-unbounded text-3xl font-bold">
+            My <span className="gradient-text">Favorites</span>
+          </h1>
+          <p className="text-neutral-400 mt-2">Listings you've saved for later</p>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : favorites.length === 0 ? (
+          <div className="glass p-12 rounded-xl text-center">
+            <Heart size={48} weight="duotone" className="text-neutral-500 mx-auto mb-4" />
+            <p className="text-neutral-400 mb-4">No favorites yet</p>
+            <Link to="/marketplace" className="btn-primary px-6 py-3 rounded inline-block">
+              <span>Browse Marketplace</span>
+            </Link>
+          </div>
+        ) : (
+          <div className="bento-grid">
+            {favorites.map((listing) => (
+              <ListingCard 
+                key={listing.listing_id} 
+                listing={listing} 
+                onFavoriteChange={loadFavorites}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Notifications Page
+function NotificationsPage() {
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.get('/api/notifications')
+      .then(setNotifications)
+      .catch(console.error)
+      .finally(() => setLoading(false));
+    
+    // Mark as read when viewing
+    api.post('/api/notifications/mark-read').catch(() => {});
+  }, []);
+
+  const getIcon = (type) => {
+    switch (type) {
+      case 'energy': return <Lightning size={20} weight="fill" className="text-secondary" />;
+      case 'success': return <Check size={20} className="text-accent-success" />;
+      case 'warning': return <Bell size={20} className="text-accent-warning" />;
+      default: return <Bell size={20} className="text-primary" />;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background pt-24 pb-32 px-6" data-testid="notifications-page">
+      <div className="max-w-3xl mx-auto">
+        <div className="mb-8">
+          <h1 className="font-unbounded text-3xl font-bold">
+            <span className="gradient-text">Notifications</span>
+          </h1>
+          <p className="text-neutral-400 mt-2">Stay updated with your activity</p>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : notifications.length === 0 ? (
+          <div className="glass p-12 rounded-xl text-center">
+            <Bell size={48} weight="duotone" className="text-neutral-500 mx-auto mb-4" />
+            <p className="text-neutral-400">No notifications yet</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {notifications.map((notif, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: i * 0.05 }}
+                className={`glass p-4 rounded-xl flex items-start gap-4 ${!notif.read ? 'border border-primary/30' : ''}`}
+              >
+                <div className="w-10 h-10 rounded-full glass flex items-center justify-center">
+                  {getIcon(notif.type)}
+                </div>
+                <div className="flex-1">
+                  <p className="font-medium">{notif.title}</p>
+                  <p className="text-sm text-neutral-400">{notif.message}</p>
+                  <p className="text-xs text-neutral-500 mt-1">
+                    {new Date(notif.created_at).toLocaleDateString()}
+                  </p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Search Page with Advanced Filters
+function SearchPage() {
+  const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState({
+    category: '',
+    minPrice: '',
+    maxPrice: '',
+    location: '',
+    bedrooms: '',
+    make: ''
+  });
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const debouncedQuery = useDebounce(query, 300);
+
+  useEffect(() => {
+    if (debouncedQuery || Object.values(filters).some(v => v)) {
+      performSearch();
+    }
+  }, [debouncedQuery, filters]);
+
+  const performSearch = async () => {
+    setLoading(true);
+    const params = new URLSearchParams();
+    if (debouncedQuery) params.append('q', debouncedQuery);
+    if (filters.category) params.append('category', filters.category);
+    if (filters.minPrice) params.append('min_price', filters.minPrice);
+    if (filters.maxPrice) params.append('max_price', filters.maxPrice);
+    if (filters.location) params.append('location', filters.location);
+    if (filters.bedrooms) params.append('bedrooms', filters.bedrooms);
+    if (filters.make) params.append('make', filters.make);
+
+    try {
+      const data = await api.get(`/api/search?${params.toString()}`);
+      setResults(data.listings);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background pt-24 pb-32 px-6" data-testid="search-page">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-8">
+          <h1 className="font-unbounded text-3xl font-bold mb-6">
+            <span className="gradient-text">Search</span> Listings
+          </h1>
+          
+          {/* Search Bar */}
+          <div className="flex gap-4">
+            <div className="flex-1 relative">
+              <MagnifyingGlass size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search properties, vehicles..."
+                className="input-cyber w-full h-14 pl-12 pr-4 rounded-xl text-lg"
+                data-testid="search-input"
+              />
+            </div>
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className={`px-6 rounded-xl flex items-center gap-2 transition-colors ${showFilters ? 'bg-primary text-black' : 'glass hover:bg-white/10'}`}
+              data-testid="filter-toggle"
+            >
+              <Funnel size={20} />
+              Filters
+            </button>
+          </div>
+
+          {/* Filters Panel */}
+          <AnimatePresence>
+            {showFilters && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                className="overflow-hidden"
+              >
+                <div className="glass p-6 rounded-xl mt-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                  <select
+                    value={filters.category}
+                    onChange={(e) => setFilters(f => ({ ...f, category: e.target.value }))}
+                    className="input-cyber h-12 px-4 rounded"
+                  >
+                    <option value="">All Categories</option>
+                    <option value="real_estate">Real Estate</option>
+                    <option value="vehicle">Vehicles</option>
+                  </select>
+                  <input
+                    type="number"
+                    placeholder="Min Price"
+                    value={filters.minPrice}
+                    onChange={(e) => setFilters(f => ({ ...f, minPrice: e.target.value }))}
+                    className="input-cyber h-12 px-4 rounded"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Max Price"
+                    value={filters.maxPrice}
+                    onChange={(e) => setFilters(f => ({ ...f, maxPrice: e.target.value }))}
+                    className="input-cyber h-12 px-4 rounded"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Location"
+                    value={filters.location}
+                    onChange={(e) => setFilters(f => ({ ...f, location: e.target.value }))}
+                    className="input-cyber h-12 px-4 rounded"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Min Bedrooms"
+                    value={filters.bedrooms}
+                    onChange={(e) => setFilters(f => ({ ...f, bedrooms: e.target.value }))}
+                    className="input-cyber h-12 px-4 rounded"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Make (Vehicle)"
+                    value={filters.make}
+                    onChange={(e) => setFilters(f => ({ ...f, make: e.target.value }))}
+                    className="input-cyber h-12 px-4 rounded"
+                  />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Results */}
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : results.length === 0 ? (
+          <div className="glass p-12 rounded-xl text-center">
+            <MagnifyingGlass size={48} weight="duotone" className="text-neutral-500 mx-auto mb-4" />
+            <p className="text-neutral-400">
+              {query || Object.values(filters).some(v => v) ? 'No results found' : 'Start searching to find listings'}
+            </p>
+          </div>
+        ) : (
+          <>
+            <p className="text-neutral-400 mb-6">{results.length} results found</p>
+            <div className="bento-grid">
+              {results.map((listing) => (
+                <ListingCard key={listing.listing_id} listing={listing} />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ============ MAIN APP ============
 function AppContent() {
   const [user, setUser] = useState(null);
